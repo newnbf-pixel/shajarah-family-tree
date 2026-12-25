@@ -128,6 +128,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                 return PdfReportService.buildFamilyTreeReportPdf(
                   intel: widget.controller.intel,
                   pageFormat: format,
+                  allFamilies: widget.controller.families,
                   options: PdfReportOptions(
                     includeVisualTree: _includeVisualTree,
                     includeDirectoryTable: _includeDirectoryTable,

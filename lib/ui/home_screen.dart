@@ -499,6 +499,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ctrl.focusBranch(anchorId);
                   setState(() => _tabIndex = 1);
                 },
+                onOpenMember: (memberId) {
+                  ctrl.selectMember(memberId, focusCanvas: true);
+                  setState(() => _tabIndex = 1);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _openMemberDetails(memberId);
+                  });
+                },
                 onImportBackup: _openImportBackupDialog,
               ),
 

@@ -57,6 +57,7 @@ class PdfReportService {
     required BranchIntelligence intel,
     required PdfPageFormat pageFormat,
     PdfReportOptions options = const PdfReportOptions(),
+    List<FamilyTreeDocument> allFamilies = const [],
   }) async {
     final (regularFont, boldFont) = await _loadArabicFonts();
     final pdf = pw.Document(
@@ -70,7 +71,7 @@ class PdfReportService {
       bold: boldFont,
     );
 
-    final stats = intel.computeStatistics();
+    final stats = intel.computeStatistics(allFamilies: allFamilies);
     final now = DateTime.now();
     final dateStr =
         '${now.year}/${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
@@ -340,6 +341,278 @@ class PdfReportService {
                   ),
                 ],
               ),
+            ),
+
+          // ---- Detailed Statistics 1: Sons & Daughters ----
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'إحصائية الأبناء والبنات',
+            style: pw.TextStyle(
+              fontSize: 13.5,
+              fontWeight: pw.FontWeight.bold,
+              color: primaryDark,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: pw.BoxDecoration(
+              color: softSand,
+              borderRadius: pw.BorderRadius.circular(6),
+              border: pw.Border.all(color: borderSand),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  'الأبناء (ذكور): ${stats.sonsCount}  •  البنات (إناث): ${stats.daughtersCount}',
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 10,
+                    color: primaryDark,
+                  ),
+                ),
+                pw.Text(
+                  'الأحفاد: ${stats.totalGrandchildren}  •  أزواج من نفس العائلة: ${stats.intraFamilyMarriagesCount}',
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 10,
+                    color: goldAccent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (stats.childrenByParent.isNotEmpty) ...[
+            pw.SizedBox(height: 8),
+            pw.Table(
+              border: pw.TableBorder.all(color: borderSand, width: 0.5),
+              columnWidths: {
+                0: const pw.FlexColumnWidth(1.0),
+                1: const pw.FlexColumnWidth(1.0),
+                2: const pw.FlexColumnWidth(1.0),
+                3: const pw.FlexColumnWidth(2.6),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: primaryDark),
+                  children: [
+                    _th('الإجمالي'),
+                    _th('البنات'),
+                    _th('الأبناء'),
+                    _th('الأب / الأم'),
+                  ],
+                ),
+                for (var i = 0; i < stats.childrenByParent.length; i++)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isEven
+                          ? PdfColors.white
+                          : const PdfColor.fromInt(0xFFFBF9F4),
+                    ),
+                    children: [
+                      _td('${stats.childrenByParent[i].total}', bold: true),
+                      _td('${stats.childrenByParent[i].daughtersCount}'),
+                      _td('${stats.childrenByParent[i].sonsCount}'),
+                      _td(
+                        stats.childrenByParent[i].parent.displayNameWithTitle,
+                        bold: true,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+
+          // ---- Detailed Statistics 2: Grandchildren & Grandparents ----
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'إحصائية الأحفاد وتحديد جدودهم (${stats.totalGrandchildren} حفيد)',
+            style: pw.TextStyle(
+              fontSize: 13.5,
+              fontWeight: pw.FontWeight.bold,
+              color: primaryDark,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          if (stats.grandchildRecords.isEmpty)
+            pw.Text(
+              'لا يوجد أحفاد مسجلون في العائلة حالياً.',
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+            )
+          else
+            pw.Table(
+              border: pw.TableBorder.all(color: borderSand, width: 0.5),
+              columnWidths: {
+                0: const pw.FlexColumnWidth(1.8),
+                1: const pw.FlexColumnWidth(1.6),
+                2: const pw.FlexColumnWidth(1.5),
+                3: const pw.FlexColumnWidth(1.7),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: primaryDark),
+                  children: [
+                    _th('الجد من جهة الأم'),
+                    _th('الجد / الجدة (من الأب)'),
+                    _th('الأب / الأم'),
+                    _th('الحفيد / الحفيدة'),
+                  ],
+                ),
+                for (var i = 0; i < stats.grandchildRecords.length; i++)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isEven
+                          ? PdfColors.white
+                          : const PdfColor.fromInt(0xFFFBF9F4),
+                    ),
+                    children: [
+                      _td(
+                        stats.grandchildRecords[i].maternalGrandparent != null
+                            ? '${stats.grandchildRecords[i].maternalGrandparent!.displayNameWithTitle}${stats.grandchildRecords[i].maternalGrandparentFamilyName != null ? ' (${stats.grandchildRecords[i].maternalGrandparentFamilyName})' : ''}'
+                            : '-',
+                      ),
+                      _td(
+                        stats.grandchildRecords[i].paternalGrandparent
+                                ?.displayNameWithTitle ??
+                            '-',
+                        bold: true,
+                        color: primaryDark,
+                      ),
+                      _td(stats.grandchildRecords[i].parent.displayNameWithTitle),
+                      _td(
+                        stats.grandchildRecords[i].grandchild.displayNameWithTitle,
+                        bold: true,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+
+          // ---- Detailed Statistics 3: Similar / Repeated Names ----
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'إحصائية الأسماء المتشابهة (${stats.similarNameGroups.length} أسماء متكررة)',
+            style: pw.TextStyle(
+              fontSize: 13.5,
+              fontWeight: pw.FontWeight.bold,
+              color: primaryDark,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          if (stats.similarNameGroups.isEmpty)
+            pw.Text(
+              'لا توجد أسماء متشابهة أو متكررة داخل العائلة حالياً.',
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+            )
+          else
+            pw.Table(
+              border: pw.TableBorder.all(color: borderSand, width: 0.5),
+              columnWidths: {
+                0: const pw.FlexColumnWidth(3.4),
+                1: const pw.FlexColumnWidth(0.9),
+                2: const pw.FlexColumnWidth(1.4),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: primaryDark),
+                  children: [
+                    _th('الأفراد الذين يحملون الاسم'),
+                    _th('العدد'),
+                    _th('الاسم المتكرر'),
+                  ],
+                ),
+                for (var i = 0; i < stats.similarNameGroups.length; i++)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isEven
+                          ? PdfColors.white
+                          : const PdfColor.fromInt(0xFFFBF9F4),
+                    ),
+                    children: [
+                      _td(
+                        stats.similarNameGroups[i].members
+                            .map((m) =>
+                                intel.metaById[m.id]?.fullPaternalLineage ??
+                                m.displayNameWithTitle)
+                            .join('  •  '),
+                      ),
+                      _td('${stats.similarNameGroups[i].count}', bold: true),
+                      _td(
+                        stats.similarNameGroups[i].displayName,
+                        bold: true,
+                        color: primaryDark,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+
+          // ---- Detailed Statistics 4: Intra-Family Marriages ----
+          pw.SizedBox(height: 18),
+          pw.Text(
+            'إحصائية الأزواج من نفس العائلة (${stats.intraFamilyMarriagesCount} حالة)',
+            style: pw.TextStyle(
+              fontSize: 13.5,
+              fontWeight: pw.FontWeight.bold,
+              color: primaryDark,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          if (stats.intraFamilyMarriageRecords.isEmpty)
+            pw.Text(
+              'لا توجد حالات تزاوج مسجلة من نفس العائلة حالياً (الأزواج من خارج العائلة: ${stats.externalMarriagesCount}).',
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+            )
+          else
+            pw.Table(
+              border: pw.TableBorder.all(color: borderSand, width: 0.5),
+              columnWidths: {
+                0: const pw.FlexColumnWidth(0.9),
+                1: const pw.FlexColumnWidth(1.6),
+                2: const pw.FlexColumnWidth(1.8),
+                3: const pw.FlexColumnWidth(1.8),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: primaryDark),
+                  children: [
+                    _th('الأبناء'),
+                    _th('صلة القرابة'),
+                    _th('الطرف الثاني'),
+                    _th('الطرف الأول'),
+                  ],
+                ),
+                for (var i = 0; i < stats.intraFamilyMarriageRecords.length; i++)
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(
+                      color: i.isEven
+                          ? PdfColors.white
+                          : const PdfColor.fromInt(0xFFFBF9F4),
+                    ),
+                    children: [
+                      _td(
+                        '${stats.intraFamilyMarriageRecords[i].childrenCount}',
+                        bold: true,
+                      ),
+                      _td(
+                        stats.intraFamilyMarriageRecords[i].kinshipTitle ?? '-',
+                        color: goldAccent,
+                        bold: true,
+                      ),
+                      _td(
+                        stats.intraFamilyMarriageRecords[i].memberB
+                            .displayNameWithTitle,
+                        bold: true,
+                      ),
+                      _td(
+                        stats.intraFamilyMarriageRecords[i].memberA
+                            .displayNameWithTitle,
+                        bold: true,
+                      ),
+                    ],
+                  ),
+              ],
             ),
         ],
       ),

@@ -1,7 +1,7 @@
 name: shajarah_app
 description: "شجرة النسب — تطبيق احترافي لبناء وإدارة شجرة العائلة مع التمييز المنطقي والذكي للفروع وطباعة PDF."
 publish_to: 'none'
-version: 1.8.0+9
+version: 1.9.0+10
 
 environment:
   sdk: ^3.14.0

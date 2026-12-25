@@ -891,6 +891,102 @@ class KinshipResult {
   final int downSteps;
 }
 
+/// Group of 2+ family members sharing the same/similar normalized Arabic name.
+class SimilarNameGroup {
+  const SimilarNameGroup({
+    required this.normalizedKey,
+    required this.displayName,
+    required this.members,
+  });
+
+  final String normalizedKey;
+  final String displayName;
+  final List<FamilyMember> members;
+
+  int get count => members.length;
+}
+
+/// Identifies a grandchild along with their parent and paternal/maternal grandparents.
+class GrandchildRecord {
+  const GrandchildRecord({
+    required this.grandchild,
+    required this.parent,
+    this.paternalGrandparent,
+    this.maternalGrandparent,
+    this.maternalGrandparentFamilyName,
+  });
+
+  final FamilyMember grandchild;
+  final FamilyMember parent;
+  final FamilyMember? paternalGrandparent;
+  final FamilyMember? maternalGrandparent;
+  final String? maternalGrandparentFamilyName;
+}
+
+/// Summary of grandchildren grouped under a specific grandparent in the family tree.
+class GrandparentSummary {
+  const GrandparentSummary({
+    required this.grandparent,
+    required this.directGrandchildren,
+    required this.maleGrandchildrenCount,
+    required this.femaleGrandchildrenCount,
+  });
+
+  final FamilyMember grandparent;
+  final List<GrandchildRecord> directGrandchildren;
+  final int maleGrandchildrenCount;
+  final int femaleGrandchildrenCount;
+
+  int get totalGrandchildren => directGrandchildren.length;
+}
+
+/// Sons vs daughters breakdown for a specific generation.
+class GenerationGenderStats {
+  const GenerationGenderStats({
+    required this.generation,
+    required this.sonsCount,
+    required this.daughtersCount,
+  });
+
+  final int generation;
+  final int sonsCount;
+  final int daughtersCount;
+
+  int get total => sonsCount + daughtersCount;
+}
+
+/// Sons vs daughters breakdown for a specific parent.
+class ParentChildrenStats {
+  const ParentChildrenStats({
+    required this.parent,
+    required this.sonsCount,
+    required this.daughtersCount,
+  });
+
+  final FamilyMember parent;
+  final int sonsCount;
+  final int daughtersCount;
+
+  int get total => sonsCount + daughtersCount;
+}
+
+/// Detailed record for a marriage between two members from the SAME family.
+class IntraFamilyMarriageRecord {
+  const IntraFamilyMarriageRecord({
+    required this.memberA,
+    required this.memberB,
+    this.kinshipTitle,
+    required this.childrenCount,
+    this.notes,
+  });
+
+  final FamilyMember memberA;
+  final FamilyMember memberB;
+  final String? kinshipTitle;
+  final int childrenCount;
+  final String? notes;
+}
+
 class TreeStatistics {
   const TreeStatistics({
     required this.totalMembers,
@@ -903,6 +999,15 @@ class TreeStatistics {
     required this.membersByGeneration,
     required this.largestBranchName,
     required this.largestBranchCount,
+    this.sonsCount = 0,
+    this.daughtersCount = 0,
+    this.genderByGeneration = const [],
+    this.childrenByParent = const [],
+    this.similarNameGroups = const [],
+    this.grandchildRecords = const [],
+    this.grandparentSummaries = const [],
+    this.intraFamilyMarriageRecords = const [],
+    this.externalMarriagesCount = 0,
   });
 
   final int totalMembers;
@@ -915,4 +1020,28 @@ class TreeStatistics {
   final Map<int, int> membersByGeneration;
   final String? largestBranchName;
   final int largestBranchCount;
+
+  // Sons & daughters analytics (children with a parent in the tree)
+  final int sonsCount;
+  final int daughtersCount;
+  final List<GenerationGenderStats> genderByGeneration;
+  final List<ParentChildrenStats> childrenByParent;
+
+  // Repeated / similar names analytics
+  final List<SimilarNameGroup> similarNameGroups;
+
+  // Grandchildren & their grandparents analytics
+  final List<GrandchildRecord> grandchildRecords;
+  final List<GrandparentSummary> grandparentSummaries;
+
+  // Intra-family marriages analytics
+  final List<IntraFamilyMarriageRecord> intraFamilyMarriageRecords;
+  final int externalMarriagesCount;
+
+  int get totalRepeatedNameMembers =>
+      similarNameGroups.fold<int>(0, (sum, g) => sum + g.count);
+
+  int get totalGrandchildren => grandchildRecords.length;
+
+  int get intraFamilyMarriagesCount => intraFamilyMarriageRecords.length;
 }

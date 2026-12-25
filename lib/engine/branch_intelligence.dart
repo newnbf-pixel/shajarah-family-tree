@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/family_models.dart';
 import '../theme/app_theme.dart';
+import 'family_linker_engine.dart';
 
 /// Analytical & logical intelligence engine for family branches, lineage codes,
 /// kinship calculations, and family statistics.
@@ -706,13 +707,27 @@ class BranchIntelligence {
         : 'قريب من الدرجة ($upSteps↑ / $downSteps↓)$suffix';
   }
 
-  TreeStatistics computeStatistics() {
+  TreeStatistics computeStatistics({
+    List<FamilyTreeDocument> allFamilies = const [],
+  }) {
     var males = 0;
     var females = 0;
     var living = 0;
     var deceased = 0;
     var maxGen = 0;
+    var sons = 0;
+    var daughters = 0;
     final byGen = <int, int>{};
+    final genSons = <int, int>{};
+    final genDaughters = <int, int>{};
+
+    // Index other saved families for optional cross-family maternal grandparent lookup
+    final otherFamilyById = <String, FamilyTreeDocument>{
+      for (final f in allFamilies) f.id: f,
+    };
+
+    // 1) Core counts + Similar names grouping (normalized Arabic first/full name)
+    final nameBuckets = <String, List<FamilyMember>>{};
 
     for (final m in document.members) {
       if (m.gender == Gender.male) {
@@ -725,10 +740,242 @@ class BranchIntelligence {
       } else {
         living++;
       }
+      if (m.parentId != null) {
+        if (m.gender == Gender.male) {
+          sons++;
+        } else {
+          daughters++;
+        }
+      }
+
       final meta = metaById[m.id];
       if (meta != null) {
         if (meta.generation > maxGen) maxGen = meta.generation;
         byGen[meta.generation] = (byGen[meta.generation] ?? 0) + 1;
+        if (m.gender == Gender.male) {
+          genSons[meta.generation] = (genSons[meta.generation] ?? 0) + 1;
+        } else {
+          genDaughters[meta.generation] =
+              (genDaughters[meta.generation] ?? 0) + 1;
+        }
+      }
+
+      final normKey = FamilyLinkerEngine.normalizeArabicName(m.name)
+          .replaceAll(' ', '');
+      if (normKey.isNotEmpty) {
+        nameBuckets.putIfAbsent(normKey, () => []).add(m);
+      }
+    }
+
+    final similarNameGroups = <SimilarNameGroup>[];
+    for (final entry in nameBuckets.entries) {
+      if (entry.value.length >= 2) {
+        similarNameGroups.add(
+          SimilarNameGroup(
+            normalizedKey: entry.key,
+            displayName: entry.value.first.name.trim(),
+            members: List.unmodifiable(entry.value),
+          ),
+        );
+      }
+    }
+    similarNameGroups.sort((a, b) {
+      final cmp = b.count.compareTo(a.count);
+      if (cmp != 0) return cmp;
+      return a.displayName.compareTo(b.displayName);
+    });
+
+    // 2) Generation gender breakdown & Parent children breakdown (sons vs daughters)
+    final sortedGens = byGen.keys.toList()..sort();
+    final genderByGeneration = [
+      for (final g in sortedGens)
+        GenerationGenderStats(
+          generation: g,
+          sonsCount: genSons[g] ?? 0,
+          daughtersCount: genDaughters[g] ?? 0,
+        ),
+    ];
+
+    final childrenByParentList = <ParentChildrenStats>[];
+    for (final m in document.members) {
+      final kids = childrenByParentId[m.id];
+      if (kids == null || kids.isEmpty) continue;
+      var sCount = 0;
+      var dCount = 0;
+      for (final k in kids) {
+        if (k.gender == Gender.male) {
+          sCount++;
+        } else {
+          dCount++;
+        }
+      }
+      childrenByParentList.add(
+        ParentChildrenStats(
+          parent: m,
+          sonsCount: sCount,
+          daughtersCount: dCount,
+        ),
+      );
+    }
+    childrenByParentList.sort((a, b) {
+      final cmp = b.total.compareTo(a.total);
+      if (cmp != 0) return cmp;
+      return a.parent.name.compareTo(b.parent.name);
+    });
+
+    // 3) Grandchildren statistics & identifying their grandparents (paternal + maternal!)
+    final grandchildRecords = <GrandchildRecord>[];
+    final byGrandparentId = <String, List<GrandchildRecord>>{};
+
+    for (final m in document.members) {
+      if (m.parentId == null) continue;
+      final parent = memberById[m.parentId!];
+      if (parent == null) continue;
+
+      final paternalGp =
+          parent.parentId != null ? memberById[parent.parentId!] : null;
+
+      // Also identify maternal grandparent when mother is linked (same family OR another saved family)
+      FamilyMember? maternalGp;
+      String? maternalGpFamName;
+      final meta = metaById[m.id];
+      final motherId = meta?.motherLinkedMemberId;
+      final motherFamId = meta?.motherLinkedFamilyId;
+      if (motherId != null) {
+        if (motherFamId == null) {
+          final motherInTree = memberById[motherId];
+          if (motherInTree?.parentId != null) {
+            final cand = memberById[motherInTree!.parentId!];
+            if (cand != null && cand.id != paternalGp?.id) {
+              maternalGp = cand;
+            }
+          }
+        } else {
+          final otherFam = otherFamilyById[motherFamId];
+          if (otherFam != null) {
+            FamilyMember? motherInOther;
+            for (final om in otherFam.members) {
+              if (om.id == motherId) {
+                motherInOther = om;
+                break;
+              }
+            }
+            if (motherInOther?.parentId != null) {
+              for (final om in otherFam.members) {
+                if (om.id == motherInOther!.parentId) {
+                  maternalGp = om;
+                  maternalGpFamName = otherFam.familyName;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (paternalGp != null || maternalGp != null) {
+        final rec = GrandchildRecord(
+          grandchild: m,
+          parent: parent,
+          paternalGrandparent: paternalGp,
+          maternalGrandparent: maternalGp,
+          maternalGrandparentFamilyName: maternalGpFamName,
+        );
+        grandchildRecords.add(rec);
+        if (paternalGp != null) {
+          byGrandparentId.putIfAbsent(paternalGp.id, () => []).add(rec);
+        }
+        if (maternalGp != null &&
+            maternalGpFamName == null &&
+            maternalGp.id != paternalGp?.id) {
+          byGrandparentId.putIfAbsent(maternalGp.id, () => []).add(rec);
+        }
+      }
+    }
+
+    final grandparentSummaries = <GrandparentSummary>[];
+    for (final entry in byGrandparentId.entries) {
+      final gp = memberById[entry.key];
+      if (gp == null) continue;
+      var mg = 0;
+      var fg = 0;
+      for (final r in entry.value) {
+        if (r.grandchild.gender == Gender.male) {
+          mg++;
+        } else {
+          fg++;
+        }
+      }
+      grandparentSummaries.add(
+        GrandparentSummary(
+          grandparent: gp,
+          directGrandchildren: List.unmodifiable(entry.value),
+          maleGrandchildrenCount: mg,
+          femaleGrandchildrenCount: fg,
+        ),
+      );
+    }
+    grandparentSummaries.sort((a, b) {
+      final cmp = b.totalGrandchildren.compareTo(a.totalGrandchildren);
+      if (cmp != 0) return cmp;
+      return a.grandparent.name.compareTo(b.grandparent.name);
+    });
+
+    // 4) Intra-family marriages statistics (with kinship degree & couple's children count)
+    final intraRecords = <IntraFamilyMarriageRecord>[];
+    for (final mar in intraFamilyMarriages) {
+      final rawA = memberById[mar.memberAId];
+      final rawB = memberById[mar.memberBId];
+      if (rawA == null || rawB == null) continue;
+
+      // Display husband first when male+female pair
+      final memberA = (rawA.gender == Gender.female && rawB.gender == Gender.male)
+          ? rawB
+          : rawA;
+      final memberB = identical(memberA, rawA) ? rawB : rawA;
+
+      final kinship = computeKinship(memberA.id, memberB.id);
+
+      // Count children belonging to this exact intra-family couple
+      final aSpouseIdsToB = memberA.spouses
+          .where((s) => !s.isCrossFamily && s.linkedMemberId == memberB.id)
+          .map((s) => s.id)
+          .toSet();
+      final bSpouseIdsToA = memberB.spouses
+          .where((s) => !s.isCrossFamily && s.linkedMemberId == memberA.id)
+          .map((s) => s.id)
+          .toSet();
+
+      var coupleKids = 0;
+      for (final child in document.members) {
+        final underA = child.parentId == memberA.id &&
+            (child.otherParentMemberId == memberB.id ||
+                (child.motherSpouseId != null &&
+                    aSpouseIdsToB.contains(child.motherSpouseId)));
+        final underB = child.parentId == memberB.id &&
+            (child.otherParentMemberId == memberA.id ||
+                (child.motherSpouseId != null &&
+                    bSpouseIdsToA.contains(child.motherSpouseId)));
+        if (underA || underB) coupleKids++;
+      }
+
+      intraRecords.add(
+        IntraFamilyMarriageRecord(
+          memberA: memberA,
+          memberB: memberB,
+          kinshipTitle: kinship?.relationshipTitle,
+          childrenCount: coupleKids,
+          notes: mar.notes,
+        ),
+      );
+    }
+
+    var externalMarriages = 0;
+    for (final m in document.members) {
+      for (final s in m.spouses) {
+        if (!s.isFromSameFamily) {
+          externalMarriages++;
+        }
       }
     }
 
@@ -750,6 +997,15 @@ class BranchIntelligence {
       membersByGeneration: byGen,
       largestBranchName: largest?.title,
       largestBranchCount: largest?.memberCount ?? 0,
+      sonsCount: sons,
+      daughtersCount: daughters,
+      genderByGeneration: genderByGeneration,
+      childrenByParent: childrenByParentList,
+      similarNameGroups: similarNameGroups,
+      grandchildRecords: grandchildRecords,
+      grandparentSummaries: grandparentSummaries,
+      intraFamilyMarriageRecords: intraRecords,
+      externalMarriagesCount: externalMarriages,
     );
   }
 

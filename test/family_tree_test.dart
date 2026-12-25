@@ -625,6 +625,99 @@ void main() {
     });
   });
 
+  group('Detailed Family Statistics (v1.9.0)', () {
+    test('computes similar names (with Arabic normalization), grandchildren & grandparents (paternal + maternal), sons & daughters, intra-family marriages, and PDF', () async {
+      final ctrl = FamilyTreeController();
+      // Family 1: الجد المؤسس = عبد الله (root)
+      final fam = ctrl.createFamily(
+        familyName: 'عائلة آل عبد الله',
+        rootName: 'عبد الله',
+      );
+      final rootId = fam.rootId;
+
+      // Gen 2: خالد (ذكر), سارة (أنثى)
+      final khalid = ctrl.addChild(parentId: rootId, name: 'خالد', gender: Gender.male);
+      final sara = ctrl.addChild(parentId: rootId, name: 'سارة', gender: Gender.female);
+
+      // Gen 3 under خالد: أحمد (ذكر), فاطمة (أنثى)
+      final ahmad1 = ctrl.addChild(parentId: khalid.id, name: 'أحمد', gender: Gender.male);
+      final fatima1 = ctrl.addChild(parentId: khalid.id, name: 'فاطمة', gender: Gender.female);
+
+      // Gen 3 under سارة: احمد (normalized match with أحمد!), فاطمه (normalized match with فاطمة!)
+      final ahmad2 = ctrl.addChild(parentId: sara.id, name: 'احمد', gender: Gender.male);
+      final fatima2 = ctrl.addChild(parentId: sara.id, name: 'فاطمه', gender: Gender.female);
+
+      // Intra-family marriage: أحمد (بن خالد) marries فاطمه (بنت سارة) — cousins!
+      final linkErr = ctrl.linkIntraFamilySpouses(
+        memberAId: ahmad1.id,
+        memberBId: fatima2.id,
+      );
+      expect(linkErr, isNull);
+
+      // Gen 4 child of this intra-family couple: عبدالله (matches root عبد الله!)
+      final ahmad1SpouseId = ctrl.intel.memberById[ahmad1.id]!.spouses.first.id;
+      final baby = ctrl.addChild(
+        parentId: ahmad1.id,
+        name: 'عبدالله',
+        gender: Gender.male,
+        motherSpouseId: ahmad1SpouseId,
+      );
+
+      // Also add 1 external spouse on خالد
+      ctrl.addSpouse(memberId: khalid.id, spouseName: 'منيرة');
+
+      final stats = ctrl.intel.computeStatistics(allFamilies: ctrl.families);
+
+      // 1) Similar names: عبد الله/عبدالله (2), أحمد/احمد (2), فاطمة/فاطمه (2)
+      expect(stats.similarNameGroups.length, 3);
+      expect(stats.totalRepeatedNameMembers, 6);
+      expect(stats.similarNameGroups.every((g) => g.count == 2), isTrue);
+
+      // 2) Sons & daughters (excluding root):
+      // خالد(M), سارة(F), أحمد(M), فاطمة(F), احمد(M), فاطمه(F), عبدالله(M) => 4 sons, 3 daughters
+      expect(stats.sonsCount, 4);
+      expect(stats.daughtersCount, 3);
+      expect(stats.maleCount, 5); // includes root
+      expect(stats.femaleCount, 3);
+      expect(stats.childrenByParent.length, 4); // root, khalid, sara, ahmad1
+
+      // 3) Grandchildren & their grandparents:
+      // Gen 3 (4 kids -> grandparent is root) + Gen 4 baby (paternal GP = خالد, maternal GP = سارة!) => 5 grandchildren total!
+      expect(stats.totalGrandchildren, 5);
+      final babyRecord = stats.grandchildRecords.firstWhere((r) => r.grandchild.id == baby.id);
+      expect(babyRecord.paternalGrandparent?.id, khalid.id);
+      expect(babyRecord.maternalGrandparent?.id, sara.id);
+
+      // Grandparent summaries: root has 4, khalid has 1, sara has 1
+      final rootGpSummary = stats.grandparentSummaries.firstWhere((g) => g.grandparent.id == rootId);
+      expect(rootGpSummary.totalGrandchildren, 4);
+      expect(rootGpSummary.maleGrandchildrenCount, 2);
+      expect(rootGpSummary.femaleGrandchildrenCount, 2);
+
+      // 4) Intra-family marriages: 1 couple (أحمد ⇄ فاطمه) with 1 child (عبدالله) and kinship title
+      expect(stats.intraFamilyMarriagesCount, 1);
+      expect(stats.externalMarriagesCount, 1);
+      final marRec = stats.intraFamilyMarriageRecords.first;
+      expect(marRec.memberA.id, ahmad1.id);
+      expect(marRec.memberB.id, fatima2.id);
+      expect(marRec.childrenCount, 1);
+      expect(marRec.kinshipTitle, isNotNull);
+      expect(marRec.kinshipTitle, contains('العمة'));
+
+      // Verify silence of unused local variables
+      expect(fatima1.name, 'فاطمة');
+      expect(ahmad2.name, 'احمد');
+
+      // 5) Verify PDF report with all 4 detailed statistics tables renders cleanly!
+      final pdfBytes = await PdfReportService.buildFamilyTreeReportPdf(
+        intel: ctrl.intel,
+        pageFormat: PdfPageFormat.a4,
+        allFamilies: ctrl.families,
+      );
+      expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+    });
+  });
+
   testWidgets('ShajarahApp launches cleanly and opens the full Settings screen', (tester) async {
     final controller = FamilyTreeController();
     await tester.pumpWidget(ShajarahApp(controller: controller));
