@@ -166,26 +166,39 @@ class PdfReportService {
               borderRadius: pw.BorderRadius.circular(6),
               border: pw.Border.all(color: borderSand),
             ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      'الذكور: ${stats.maleCount}  •  الإناث: ${stats.femaleCount}',
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        fontSize: 10.5,
+                        color: primaryDark,
+                      ),
+                    ),
+                    if (stats.largestBranchName != null)
+                      pw.Text(
+                        'أكبر فرع: ${stats.largestBranchName} (${stats.largestBranchCount} فرد)',
+                        style: pw.TextStyle(
+                          fontWeight: pw.FontWeight.bold,
+                          fontSize: 10.5,
+                          color: primaryDark,
+                        ),
+                      ),
+                  ],
+                ),
+                pw.SizedBox(height: 4),
                 pw.Text(
-                  'الذكور: ${stats.maleCount}  •  الإناث: ${stats.femaleCount}',
-                  style: pw.TextStyle(
-                    fontWeight: pw.FontWeight.bold,
-                    fontSize: 10.5,
-                    color: primaryDark,
+                  'ملاحظة: يُحسب عدد أفراد الشجرة ممن يعودون إلى الجذر المؤسس فقط — الزوجات والأزواج من خارج العائلة (${stats.externalMarriagesCount}) غير محسوبين ضمن أفراد العائلة.',
+                  style: const pw.TextStyle(
+                    fontSize: 8.5,
+                    color: PdfColors.grey700,
                   ),
                 ),
-                if (stats.largestBranchName != null)
-                  pw.Text(
-                    'أكبر فرع: ${stats.largestBranchName} (${stats.largestBranchCount} فرد)',
-                    style: pw.TextStyle(
-                      fontWeight: pw.FontWeight.bold,
-                      fontSize: 10.5,
-                      color: primaryDark,
-                    ),
-                  ),
               ],
             ),
           ),

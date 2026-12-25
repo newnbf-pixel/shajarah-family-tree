@@ -381,7 +381,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                                       ),
                                     ),
                                     Text(
-                                      'المؤسس: ${fam.rootMember?.displayNameWithTitle ?? '-'} • ${fam.members.length} فرد',
+                                      'المؤسس: ${fam.rootMember?.displayNameWithTitle ?? '-'} • ${fam.rootLineageCount} فرد',
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         color: Colors.grey,

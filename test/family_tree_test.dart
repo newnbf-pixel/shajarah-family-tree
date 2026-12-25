@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 
+import 'package:shajarah_app/engine/branch_intelligence.dart';
 import 'package:shajarah_app/engine/family_linker_engine.dart';
 import 'package:shajarah_app/engine/pdf_report_service.dart';
 import 'package:shajarah_app/engine/tree_layout_engine.dart';
@@ -715,6 +716,70 @@ void main() {
         allFamilies: ctrl.families,
       );
       expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+    });
+
+    test('counts ONLY members tracing back to the founding root — external wives, cross-family wives, and unattached nodes are strictly excluded', () {
+      final ctrl = FamilyTreeController();
+      final fam1 = ctrl.createFamily(
+        familyName: 'عائلة آل سعود',
+        rootName: 'سعود',
+        spouseName: 'هيا', // External wife on root
+      );
+      final khalid = ctrl.addChild(
+        parentId: fam1.rootId,
+        name: 'خالد',
+        gender: Gender.male,
+      );
+      // Add 2 external wives by name to خالد
+      ctrl.addSpouse(memberId: khalid.id, spouseName: 'نورة');
+      ctrl.addSpouse(memberId: khalid.id, spouseName: 'حصة');
+
+      // Create another saved family and link a wife from it to خالد
+      final fam2 = ctrl.createFamily(
+        familyName: 'عائلة آل منصور',
+        rootName: 'منصور',
+      );
+      final latifa = ctrl.addChild(
+        parentId: fam2.rootId,
+        name: 'لطيفة',
+        gender: Gender.female,
+      );
+
+      ctrl.selectFamily(fam1.id);
+      ctrl.linkSpouseFromFamily(
+        memberId: khalid.id,
+        targetFamilyId: fam2.id,
+        targetMemberId: latifa.id,
+      );
+
+      // Even if a disconnected/unattached node exists in document.members, it MUST NOT be counted!
+      final docWithOrphan = ctrl.document.copyWith(
+        members: [
+          ...ctrl.document.members,
+          const FamilyMember(
+            id: 'orphan_external_wife',
+            name: 'نورة',
+            gender: Gender.female,
+            parentId: null,
+          ),
+        ],
+      );
+      final intelWithOrphan = BranchIntelligence(document: docWithOrphan);
+      final stats = intelWithOrphan.computeStatistics(allFamilies: ctrl.families);
+
+      // Only سعود (root) + خالد (son) = 2 root-lineage members!
+      // The 4 external/cross-family wives + 1 orphan node MUST NOT be counted in totalMembers or femaleCount!
+      expect(docWithOrphan.rootLineageCount, 2);
+      expect(intelWithOrphan.rootLineageMembers.length, 2);
+      expect(stats.totalMembers, 2);
+      expect(stats.maleCount, 2);
+      expect(stats.femaleCount, 0);
+      expect(stats.sonsCount, 1);
+      expect(stats.daughtersCount, 0);
+      expect(stats.similarNameGroups, isEmpty);
+      expect(stats.externalMarriagesCount, 4); // هيا + نورة + حصة + لطيفة
+      expect(stats.intraFamilyMarriagesCount, 0);
+      expect(stats.totalGrandchildren, 0); // خالد is Gen 2, NOT a grandchild of fam1's root!
     });
   });
 

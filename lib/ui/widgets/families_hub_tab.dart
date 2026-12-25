@@ -269,7 +269,7 @@ class FamiliesHubTab extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('حذف العائلة', style: AppTypography.titleMd),
         content: Text(
-          'هل تريد حذف «${fam.familyName}» (${fam.members.length} فرد) نهائياً؟',
+          'هل تريد حذف «${fam.familyName}» (${fam.rootLineageCount} فرد) نهائياً؟',
           style: AppTypography.bodyRegular,
         ),
         actions: [

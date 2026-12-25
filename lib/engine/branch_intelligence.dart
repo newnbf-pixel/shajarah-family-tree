@@ -59,10 +59,20 @@ class BranchIntelligence {
     return kids.where((k) => k.motherSpouseId == spouseId).toList();
   }
 
-  /// Returns children where [memberId] is linked as the OTHER parent (e.g. a mother from the same family tree).
+  /// Members strictly belonging to the founding root ancestor's lineage
+  /// (the founding root itself and its descendants). External spouses and
+  /// any unattached/non-root nodes are strictly excluded.
+  List<FamilyMember> get rootLineageMembers => document.members
+      .where((m) => metaById.containsKey(m.id))
+      .toList(growable: false);
+
+  /// True iff [memberId] is the founding root ancestor or traces back to it.
+  bool isDescendantOfRoot(String memberId) => metaById.containsKey(memberId);
+
+  /// Returns children within the root's lineage where [memberId] is linked as the OTHER parent.
   List<FamilyMember> childrenWhereMemberIsOtherParent(String memberId) {
     final result = <FamilyMember>[];
-    for (final m in document.members) {
+    for (final m in rootLineageMembers) {
       if (m.otherParentMemberId == memberId) {
         result.add(m);
         continue;
@@ -99,31 +109,6 @@ class BranchIntelligence {
 
     for (final m in document.members) {
       memberById[m.id] = m;
-    }
-
-    // Collect deduplicated intra-family marriages (spouses inside THIS same tree)
-    final seenPairs = <String>{};
-    for (final m in document.members) {
-      for (final sp in m.spouses) {
-        if (sp.isCrossFamily) continue;
-        final otherId = sp.linkedMemberId;
-        if (otherId != null &&
-            otherId != m.id &&
-            memberById.containsKey(otherId)) {
-          final key = m.id.compareTo(otherId) < 0
-              ? '${m.id}|$otherId'
-              : '$otherId|${m.id}';
-          if (seenPairs.add(key)) {
-            intraFamilyMarriages.add(
-              IntraFamilyMarriage(
-                memberAId: m.id,
-                memberBId: otherId,
-                notes: sp.notes,
-              ),
-            );
-          }
-        }
-      }
     }
 
     for (final m in document.members) {
@@ -381,6 +366,32 @@ class BranchIntelligence {
           isSubBranch: anchorMeta.generation > 2,
         ),
       );
+    }
+
+    // Collect deduplicated intra-family marriages ONLY where BOTH spouses
+    // belong to the founding root ancestor's lineage (metaById).
+    final seenPairs = <String>{};
+    for (final m in rootLineageMembers) {
+      for (final sp in m.spouses) {
+        if (sp.isCrossFamily) continue;
+        final otherId = sp.linkedMemberId;
+        if (otherId != null &&
+            otherId != m.id &&
+            metaById.containsKey(otherId)) {
+          final key = m.id.compareTo(otherId) < 0
+              ? '${m.id}|$otherId'
+              : '$otherId|${m.id}';
+          if (seenPairs.add(key)) {
+            intraFamilyMarriages.add(
+              IntraFamilyMarriage(
+                memberAId: m.id,
+                memberBId: otherId,
+                notes: sp.notes,
+              ),
+            );
+          }
+        }
+      }
     }
   }
 
@@ -710,6 +721,10 @@ class BranchIntelligence {
   TreeStatistics computeStatistics({
     List<FamilyTreeDocument> allFamilies = const [],
   }) {
+    // Strictly count ONLY members who trace back to the Founding Root Ancestor.
+    // External wives/spouses and any unattached nodes are NEVER included in the family count.
+    final lineageMembers = rootLineageMembers;
+
     var males = 0;
     var females = 0;
     var living = 0;
@@ -726,10 +741,10 @@ class BranchIntelligence {
       for (final f in allFamilies) f.id: f,
     };
 
-    // 1) Core counts + Similar names grouping (normalized Arabic first/full name)
+    // 1) Core counts + Similar names grouping (strictly within root lineage)
     final nameBuckets = <String, List<FamilyMember>>{};
 
-    for (final m in document.members) {
+    for (final m in lineageMembers) {
       if (m.gender == Gender.male) {
         males++;
       } else {
@@ -797,18 +812,20 @@ class BranchIntelligence {
     ];
 
     final childrenByParentList = <ParentChildrenStats>[];
-    for (final m in document.members) {
+    for (final m in lineageMembers) {
       final kids = childrenByParentId[m.id];
       if (kids == null || kids.isEmpty) continue;
       var sCount = 0;
       var dCount = 0;
       for (final k in kids) {
+        if (!metaById.containsKey(k.id)) continue;
         if (k.gender == Gender.male) {
           sCount++;
         } else {
           dCount++;
         }
       }
+      if (sCount + dCount == 0) continue;
       childrenByParentList.add(
         ParentChildrenStats(
           parent: m,
@@ -823,17 +840,19 @@ class BranchIntelligence {
       return a.parent.name.compareTo(b.parent.name);
     });
 
-    // 3) Grandchildren statistics & identifying their grandparents (paternal + maternal!)
+    // 3) Grandchildren statistics & identifying their grandparents (strictly root lineage)
     final grandchildRecords = <GrandchildRecord>[];
     final byGrandparentId = <String, List<GrandchildRecord>>{};
 
-    for (final m in document.members) {
+    for (final m in lineageMembers) {
       if (m.parentId == null) continue;
       final parent = memberById[m.parentId!];
-      if (parent == null) continue;
+      if (parent == null || !metaById.containsKey(parent.id)) continue;
 
-      final paternalGp =
-          parent.parentId != null ? memberById[parent.parentId!] : null;
+      final paternalGp = (parent.parentId != null &&
+              metaById.containsKey(parent.parentId!))
+          ? memberById[parent.parentId!]
+          : null;
 
       // Also identify maternal grandparent when mother is linked (same family OR another saved family)
       FamilyMember? maternalGp;
@@ -844,8 +863,9 @@ class BranchIntelligence {
       if (motherId != null) {
         if (motherFamId == null) {
           final motherInTree = memberById[motherId];
-          if (motherInTree?.parentId != null) {
-            final cand = memberById[motherInTree!.parentId!];
+          if (motherInTree?.parentId != null &&
+              metaById.containsKey(motherInTree!.parentId!)) {
+            final cand = memberById[motherInTree.parentId!];
             if (cand != null && cand.id != paternalGp?.id) {
               maternalGp = cand;
             }
@@ -873,7 +893,10 @@ class BranchIntelligence {
         }
       }
 
-      if (paternalGp != null || maternalGp != null) {
+      // Count as a grandchild of this family only if at least one grandparent belongs to this root's lineage
+      final hasRootGrandparent =
+          paternalGp != null || (maternalGp != null && maternalGpFamName == null);
+      if (hasRootGrandparent) {
         final rec = GrandchildRecord(
           grandchild: m,
           parent: parent,
@@ -921,14 +944,13 @@ class BranchIntelligence {
       return a.grandparent.name.compareTo(b.grandparent.name);
     });
 
-    // 4) Intra-family marriages statistics (with kinship degree & couple's children count)
+    // 4) Intra-family marriages statistics (strictly where BOTH spouses descend from root)
     final intraRecords = <IntraFamilyMarriageRecord>[];
     for (final mar in intraFamilyMarriages) {
       final rawA = memberById[mar.memberAId];
       final rawB = memberById[mar.memberBId];
       if (rawA == null || rawB == null) continue;
 
-      // Display husband first when male+female pair
       final memberA = (rawA.gender == Gender.female && rawB.gender == Gender.male)
           ? rawB
           : rawA;
@@ -936,7 +958,6 @@ class BranchIntelligence {
 
       final kinship = computeKinship(memberA.id, memberB.id);
 
-      // Count children belonging to this exact intra-family couple
       final aSpouseIdsToB = memberA.spouses
           .where((s) => !s.isCrossFamily && s.linkedMemberId == memberB.id)
           .map((s) => s.id)
@@ -947,7 +968,7 @@ class BranchIntelligence {
           .toSet();
 
       var coupleKids = 0;
-      for (final child in document.members) {
+      for (final child in lineageMembers) {
         final underA = child.parentId == memberA.id &&
             (child.otherParentMemberId == memberB.id ||
                 (child.motherSpouseId != null &&
@@ -970,10 +991,14 @@ class BranchIntelligence {
       );
     }
 
+    // External spouses / wives from outside the root's family (tracked separately, NOT counted in totalMembers!)
     var externalMarriages = 0;
-    for (final m in document.members) {
+    for (final m in lineageMembers) {
       for (final s in m.spouses) {
-        if (!s.isFromSameFamily) {
+        final isSameRootSpouse = s.isFromSameFamily &&
+            s.linkedMemberId != null &&
+            metaById.containsKey(s.linkedMemberId!);
+        if (!isSameRootSpouse) {
           externalMarriages++;
         }
       }
@@ -987,7 +1012,7 @@ class BranchIntelligence {
     }
 
     return TreeStatistics(
-      totalMembers: document.members.length,
+      totalMembers: lineageMembers.length,
       maleCount: males,
       femaleCount: females,
       livingCount: living,
@@ -1009,12 +1034,13 @@ class BranchIntelligence {
     );
   }
 
-  /// Smart search across name, title/kunya, branch name, lineage code, and city.
+  /// Smart search across root-lineage members (name, title/kunya, branch, lineage code, city, spouse).
   List<FamilyMember> search(String query) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return document.members;
+    final members = rootLineageMembers;
+    if (q.isEmpty) return members;
 
-    return document.members.where((m) {
+    return members.where((m) {
       final meta = metaById[m.id];
       final fields = [
         m.name,

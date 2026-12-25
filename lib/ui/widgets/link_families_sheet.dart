@@ -200,7 +200,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
     final families = widget.controller.families;
     final selected = _selectedFamilies;
     final totalMembers =
-        selected.fold<int>(0, (sum, f) => sum + f.members.length);
+        selected.fold<int>(0, (sum, f) => sum + f.rootLineageCount);
     final sameRoot = _allSelectedShareSameRoot;
     final sharedMotherDetected = _detectedSharedMotherName;
 
@@ -311,7 +311,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                             'الجذر: ${fam.rootMember?.displayNameWithTitle ?? '-'}',
                             if (fam.rootMember?.knownMotherName != null)
                               'الأم: ${fam.rootMember!.knownMotherName}',
-                            '${fam.members.length} فرد',
+                            '${fam.rootLineageCount} فرد',
                           ].join(' • '),
                           style: const TextStyle(fontSize: 12),
                         ),

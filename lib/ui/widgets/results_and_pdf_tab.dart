@@ -235,6 +235,22 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                   ],
                 ),
               ),
+              Divider(height: 1, color: AppColors.border(isDark)),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Text(
+                  stats.externalMarriagesCount > 0
+                      ? 'يُحسب من يعود إلى الجذر المؤسس فقط — الزوجات والأزواج من خارج العائلة (${stats.externalMarriagesCount}) غير محسوبين ضمن أفراد الشجرة.'
+                      : 'يُحسب في إجمالي الأفراد من يعود إلى الجذر المؤسس فقط (لا تُحسب الزوجات من خارج العائلة).',
+                  style: AppTypography.micro.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -635,7 +651,7 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                   ),
                   VerticalDivider(width: 1, color: AppColors.border(isDark)),
                   _MetricCell(
-                    label: 'من خارج العائلة / عوائل أخرى',
+                    label: 'من خارج العائلة (غير محسوبين)',
                     value: '${stats.externalMarriagesCount}',
                   ),
                 ],

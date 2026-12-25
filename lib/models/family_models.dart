@@ -681,6 +681,30 @@ class FamilyTreeDocument {
     return members.first;
   }
 
+  /// Exact count of members strictly tracing back to [rootId] (the founding root and descendants).
+  /// Excludes external spouses and any unattached nodes.
+  int get rootLineageCount {
+    if (members.isEmpty) return 0;
+    final byId = <String, FamilyMember>{for (final m in members) m.id: m};
+    final effectiveRootId =
+        byId.containsKey(rootId) ? rootId : members.first.id;
+    final childrenByParent = <String, List<String>>{};
+    for (final m in members) {
+      if (m.parentId != null && byId.containsKey(m.parentId)) {
+        childrenByParent.putIfAbsent(m.parentId!, () => []).add(m.id);
+      }
+    }
+    final visited = <String>{};
+    final stack = <String>[effectiveRootId];
+    while (stack.isNotEmpty) {
+      final cur = stack.removeLast();
+      if (!visited.add(cur)) continue;
+      final kids = childrenByParent[cur];
+      if (kids != null) stack.addAll(kids);
+    }
+    return visited.length;
+  }
+
   FamilyTreeDocument copyWith({
     String? id,
     String? familyName,
