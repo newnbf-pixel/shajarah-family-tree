@@ -471,6 +471,114 @@ void main() {
     });
   });
 
+  group('Cross-Family Spouses & Mother Selection (v1.5.0)', () {
+    test('links spouses bi-directionally across two separate saved families, assigns cross-family mother, syncs renames, unlinks cleanly, and generates PDF', () async {
+      final ctrl = FamilyTreeController();
+
+      // Family 1: عائلة آل العتيبي (خالد -> عمر)
+      final fam1 = ctrl.createFamily(
+        familyName: 'عائلة آل العتيبي',
+        rootName: 'خالد',
+      );
+      final khalidId = fam1.rootId;
+      final omar = ctrl.addChild(
+        parentId: khalidId,
+        name: 'عمر',
+        gender: Gender.male,
+      );
+
+      // Family 2: عائلة آل الدوسري (سعد -> نورة)
+      final fam2 = ctrl.createFamily(
+        familyName: 'عائلة آل الدوسري',
+        rootName: 'سعد',
+      );
+      final noura = ctrl.addChild(
+        parentId: fam2.rootId,
+        name: 'نورة',
+        gender: Gender.female,
+      );
+
+      // Switch back to Family 1 and assign نورة (from Family 2) as mother of عمر directly!
+      ctrl.selectFamily(fam1.id);
+      final assignErr = ctrl.assignChildMotherFromFamily(
+        childId: omar.id,
+        motherFamilyId: fam2.id,
+        motherMemberId: noura.id,
+      );
+      expect(assignErr, isNull);
+
+      // 1) Verify bidirectional cross-family spouse link on خالد (Fam 1) and نورة (Fam 2)
+      final khalidAfter = ctrl.intel.memberById[khalidId]!;
+      expect(khalidAfter.spouses.length, 1);
+      final spOnKhalid = khalidAfter.spouses.first;
+      expect(spOnKhalid.isCrossFamily, isTrue);
+      expect(spOnKhalid.isLinkedToMember, isTrue);
+      expect(spOnKhalid.linkedMemberId, noura.id);
+      expect(spOnKhalid.linkedFamilyId, fam2.id);
+      expect(spOnKhalid.linkedFamilyName, 'عائلة آل الدوسري');
+      expect(spOnKhalid.name, 'نورة');
+
+      final fam2After = ctrl.familyById(fam2.id)!;
+      final nouraAfter = fam2After.members.firstWhere((m) => m.id == noura.id);
+      expect(nouraAfter.spouses.length, 1);
+      final spOnNoura = nouraAfter.spouses.first;
+      expect(spOnNoura.isCrossFamily, isTrue);
+      expect(spOnNoura.linkedMemberId, khalidId);
+      expect(spOnNoura.linkedFamilyId, fam1.id);
+      expect(spOnNoura.linkedFamilyName, 'عائلة آل العتيبي');
+      expect(spOnNoura.name, 'خالد');
+
+      // 2) Verify Omar's computed mother metadata points to نورة in Family 2
+      final omarAfter = ctrl.intel.memberById[omar.id]!;
+      expect(omarAfter.motherSpouseId, spOnKhalid.id);
+      final omarMeta = ctrl.intel.metaById[omar.id]!;
+      expect(omarMeta.motherName, 'نورة');
+      expect(omarMeta.motherLinkedMemberId, noura.id);
+      expect(omarMeta.motherLinkedFamilyId, fam2.id);
+      expect(omarMeta.motherLinkedFamilyName, 'عائلة آل الدوسري');
+
+      // 3) Verify cross-family children lookup from Family 2 (نورة's perspective) finds عمر in Family 1
+      final crossKids = ctrl.crossFamilyChildrenOf(fam2.id, noura.id);
+      expect(crossKids.length, 1);
+      expect(crossKids.first.member.id, omar.id);
+      expect(crossKids.first.familyId, fam1.id);
+      expect(crossKids.first.familyName, 'عائلة آل العتيبي');
+
+      // 4) Verify cross-family marriage does NOT create bogus local intraFamilyMarriages
+      expect(ctrl.intel.intraFamilyMarriages, isEmpty);
+
+      // 5) Verify PDF report builds cleanly with cross-family spouse & mother metadata
+      final pdfBytes = await PdfReportService.buildFamilyTreeReportPdf(
+        intel: ctrl.intel,
+        pageFormat: PdfPageFormat.a4,
+      );
+      expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+
+      // 6) Verify renaming نورة in Family 2 syncs her cached spouse name inside Family 1
+      ctrl.selectFamily(fam2.id);
+      ctrl.updateMember(nouraAfter.copyWith(name: 'نورة أم عمر'));
+      ctrl.selectFamily(fam1.id);
+      expect(ctrl.intel.memberById[khalidId]!.spouses.first.name, 'نورة أم عمر');
+      expect(ctrl.intel.metaById[omar.id]!.motherName, 'نورة أم عمر');
+
+      // 7) Verify searchMembersAcrossAllFamilies finds members from both families
+      final searchRes = ctrl.searchMembersAcrossAllFamilies(
+        'نورة',
+        preferGender: Gender.female,
+      );
+      expect(searchRes.any((r) => r.familyId == fam2.id && r.member.id == noura.id), isTrue);
+
+      // 8) Verify removing the spouse in Family 1 removes reciprocal link in Family 2 AND clears Omar's mother
+      ctrl.removeSpouse(memberId: khalidId, spouseId: spOnKhalid.id);
+      expect(ctrl.intel.memberById[khalidId]!.spouses, isEmpty);
+      expect(ctrl.intel.memberById[omar.id]!.motherSpouseId, isNull);
+      expect(ctrl.intel.memberById[omar.id]!.otherParentFamilyId, isNull);
+      final nouraFinal = ctrl.familyById(fam2.id)!.members.firstWhere((m) => m.id == noura.id);
+      expect(nouraFinal.spouses, isEmpty);
+      expect(ctrl.crossFamilyChildrenOf(fam2.id, noura.id), isEmpty);
+    });
+  });
+
   testWidgets('ShajarahApp launches cleanly with empty state and zero preloaded data', (tester) async {
     final controller = FamilyTreeController();
     await tester.pumpWidget(ShajarahApp(controller: controller));

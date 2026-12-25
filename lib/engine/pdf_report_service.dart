@@ -938,11 +938,17 @@ class PdfReportService {
         meta != null ? _toPdfColor(meta.branchBaseColor) : PdfColors.black;
     final spouseNames = m.spouses.map((s) {
       final resolved = intel.resolveSpouseName(s);
+      if (s.isCrossFamily) {
+        return '$resolved (${s.linkedFamilyName ?? 'عائلة أخرى'})';
+      }
       return s.isFromSameFamily ? '$resolved (من العائلة)' : resolved;
     }).toList();
+    final motherFamTag = meta?.motherLinkedFamilyName != null
+        ? ' (${meta!.motherLinkedFamilyName})'
+        : '';
     final details = [
       if (meta?.motherName != null && meta!.motherName!.isNotEmpty)
-        '${meta.secondParentPrefix}: ${meta.motherName}${meta.isMaternalHalfBranch ? ' (أخ لأم)' : ''}',
+        '${meta.secondParentPrefix}: ${meta.motherName}$motherFamTag${meta.isMaternalHalfBranch ? ' (أخ لأم)' : ''}',
       if (spouseNames.isNotEmpty) 'الزوج/ة: ${spouseNames.join('، ')}',
       if (m.city != null && m.city!.isNotEmpty) m.city!,
     ].join(' • ');

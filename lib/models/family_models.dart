@@ -78,23 +78,42 @@ class SpouseInfo {
     required this.name,
     this.notes,
     this.linkedMemberId,
+    this.linkedFamilyId,
+    this.linkedFamilyName,
   });
 
   final String id;
   final String name;
   final String? notes;
 
-  /// If non-null, this spouse is an existing member in the SAME family tree.
+  /// If non-null, this spouse is an existing member in this family (when [linkedFamilyId] is null)
+  /// OR in another saved family identified by [linkedFamilyId].
   final String? linkedMemberId;
 
-  bool get isFromSameFamily =>
+  /// Family ID of the spouse when linked across two different saved families.
+  final String? linkedFamilyId;
+
+  /// Cached family name of the cross-family spouse for clear badges & PDF reports.
+  final String? linkedFamilyName;
+
+  bool get isLinkedToMember =>
       linkedMemberId != null && linkedMemberId!.isNotEmpty;
+
+  bool get isCrossFamily =>
+      isLinkedToMember &&
+      linkedFamilyId != null &&
+      linkedFamilyId!.isNotEmpty;
+
+  /// True when linked inside the SAME family tree (no separate [linkedFamilyId]).
+  bool get isFromSameFamily => isLinkedToMember && !isCrossFamily;
 
   SpouseInfo copyWith({
     String? id,
     String? name,
     Object? notes = _sentinel,
     Object? linkedMemberId = _sentinel,
+    Object? linkedFamilyId = _sentinel,
+    Object? linkedFamilyName = _sentinel,
   }) {
     return SpouseInfo(
       id: id ?? this.id,
@@ -103,6 +122,12 @@ class SpouseInfo {
       linkedMemberId: linkedMemberId == _sentinel
           ? this.linkedMemberId
           : linkedMemberId as String?,
+      linkedFamilyId: linkedFamilyId == _sentinel
+          ? this.linkedFamilyId
+          : linkedFamilyId as String?,
+      linkedFamilyName: linkedFamilyName == _sentinel
+          ? this.linkedFamilyName
+          : linkedFamilyName as String?,
     );
   }
 
@@ -112,6 +137,10 @@ class SpouseInfo {
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
         if (linkedMemberId != null && linkedMemberId!.isNotEmpty)
           'linkedMemberId': linkedMemberId,
+        if (linkedFamilyId != null && linkedFamilyId!.isNotEmpty)
+          'linkedFamilyId': linkedFamilyId,
+        if (linkedFamilyName != null && linkedFamilyName!.isNotEmpty)
+          'linkedFamilyName': linkedFamilyName,
       };
 
   factory SpouseInfo.fromJson(Map<String, dynamic> json) {
@@ -120,6 +149,8 @@ class SpouseInfo {
       name: json['name']?.toString() ?? '',
       notes: json['notes']?.toString(),
       linkedMemberId: json['linkedMemberId']?.toString(),
+      linkedFamilyId: json['linkedFamilyId']?.toString(),
+      linkedFamilyName: json['linkedFamilyName']?.toString(),
     );
   }
 }
@@ -132,6 +163,7 @@ class FamilyMember {
     this.parentId,
     this.motherSpouseId,
     this.otherParentMemberId,
+    this.otherParentFamilyId,
     this.paternalFatherName,
     this.knownMotherName,
     this.title,
@@ -157,8 +189,11 @@ class FamilyMember {
   /// identifying this child's mother (when parent is male) or father (when parent is a shared mother).
   final String? motherSpouseId;
 
-  /// Optional direct [FamilyMember.id] of the mother (or second parent) when both parents are in the same tree.
+  /// Optional direct [FamilyMember.id] of the mother (or second parent) when linked to a tree member.
   final String? otherParentMemberId;
+
+  /// Optional family ID of the mother (or second parent) when linked to a member in ANOTHER saved family.
+  final String? otherParentFamilyId;
 
   /// Paternal father's name when this founder/member is linked under a Shared Mother (إخوة لأم),
   /// preserving authentic paternal lineage (e.g. "خالد بن سعد") rather than maternal attribution.
@@ -220,6 +255,7 @@ class FamilyMember {
     Object? parentId = _sentinel,
     Object? motherSpouseId = _sentinel,
     Object? otherParentMemberId = _sentinel,
+    Object? otherParentFamilyId = _sentinel,
     Object? paternalFatherName = _sentinel,
     Object? knownMotherName = _sentinel,
     Object? title = _sentinel,
@@ -246,6 +282,9 @@ class FamilyMember {
       otherParentMemberId: otherParentMemberId == _sentinel
           ? this.otherParentMemberId
           : otherParentMemberId as String?,
+      otherParentFamilyId: otherParentFamilyId == _sentinel
+          ? this.otherParentFamilyId
+          : otherParentFamilyId as String?,
       paternalFatherName: paternalFatherName == _sentinel
           ? this.paternalFatherName
           : paternalFatherName as String?,
@@ -279,6 +318,8 @@ class FamilyMember {
           'motherSpouseId': motherSpouseId,
         if (otherParentMemberId != null && otherParentMemberId!.isNotEmpty)
           'otherParentMemberId': otherParentMemberId,
+        if (otherParentFamilyId != null && otherParentFamilyId!.isNotEmpty)
+          'otherParentFamilyId': otherParentFamilyId,
         if (paternalFatherName != null && paternalFatherName!.isNotEmpty)
           'paternalFatherName': paternalFatherName,
         if (knownMotherName != null && knownMotherName!.isNotEmpty)
@@ -308,6 +349,7 @@ class FamilyMember {
       parentId: json['parentId']?.toString(),
       motherSpouseId: json['motherSpouseId']?.toString(),
       otherParentMemberId: json['otherParentMemberId']?.toString(),
+      otherParentFamilyId: json['otherParentFamilyId']?.toString(),
       paternalFatherName: json['paternalFatherName']?.toString(),
       knownMotherName: json['knownMotherName']?.toString(),
       title: json['title']?.toString(),
@@ -420,6 +462,8 @@ class MemberComputedMeta {
     required this.fullPaternalLineage,
     this.motherName,
     this.motherLinkedMemberId,
+    this.motherLinkedFamilyId,
+    this.motherLinkedFamilyName,
     this.motherBadgeColor,
     this.parentHasMultipleSpouses = false,
     this.parentIsFemale = false,
@@ -461,8 +505,14 @@ class MemberComputedMeta {
   /// Resolved display name of the second parent: mother (when tree parent is father) OR father (when tree parent is a shared mother).
   final String? motherName;
 
-  /// Member ID of the second parent if also an existing member of the same family tree.
+  /// Member ID of the second parent if linked to a member in this or another family.
   final String? motherLinkedMemberId;
+
+  /// Family ID of the second parent if linked from ANOTHER saved family.
+  final String? motherLinkedFamilyId;
+
+  /// Family name of the second parent if linked from ANOTHER saved family.
+  final String? motherLinkedFamilyName;
 
   /// Distinct visual badge color for this second parent among multiple spouses.
   final Color? motherBadgeColor;
@@ -478,6 +528,23 @@ class MemberComputedMeta {
 
   /// Crisp Arabic prefix for the second parent badge: "الأب" when parent is a shared mother, "الأم" when parent is a father.
   String get secondParentPrefix => parentIsFemale ? 'الأب' : 'الأم';
+}
+
+/// Reference to a member located in any saved family (used for cross-family spouse/mother picking & children lookup).
+class CrossFamilyMemberRef {
+  const CrossFamilyMemberRef({
+    required this.familyId,
+    required this.familyName,
+    required this.member,
+    required this.fullLineage,
+    required this.isCurrentFamily,
+  });
+
+  final String familyId;
+  final String familyName;
+  final FamilyMember member;
+  final String fullLineage;
+  final bool isCurrentFamily;
 }
 
 /// Represents a verified marriage link between two existing members of the same family tree.

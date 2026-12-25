@@ -49,8 +49,8 @@ class MemberNodeCard extends StatelessWidget {
 
     final isRoot = meta.generation == 1;
     final hasChildren = meta.directChildrenCount > 0;
-    final hasIntraFamilySpouse =
-        member.spouses.any((s) => s.isFromSameFamily);
+    final hasLinkedSpouse =
+        member.spouses.any((s) => s.isLinkedToMember);
 
     final borderColor = isSelected
         ? accentColor
@@ -64,11 +64,12 @@ class MemberNodeCard extends StatelessWidget {
             ? '${meta.lineageCode} • ${member.gender.deceasedHonorific}'
             : '${meta.lineageCode} • ${meta.activeBranchName}';
 
-    // Show second parent pill whenever parent has 2+ spouses OR this is a maternal half-sibling branch!
-    final showSecondParentPill =
-        (meta.parentHasMultipleSpouses || meta.isMaternalHalfBranch) &&
-            meta.motherName != null &&
-            meta.motherName!.isNotEmpty;
+    // Show second parent pill when parent has 2+ spouses, maternal half-branch, OR mother linked from another family!
+    final showSecondParentPill = (meta.parentHasMultipleSpouses ||
+            meta.isMaternalHalfBranch ||
+            meta.motherLinkedFamilyName != null) &&
+        meta.motherName != null &&
+        meta.motherName!.isNotEmpty;
     final motherColor = meta.motherBadgeColor ?? Colors.pink.shade400;
     final secondParentText = meta.isMaternalHalfBranch
         ? '${meta.secondParentPrefix}: ${meta.motherName} • أخ لأم'
@@ -241,7 +242,7 @@ class MemberNodeCard extends StatelessWidget {
                                     Row(
                                       children: [
                                         Icon(
-                                          hasIntraFamilySpouse
+                                          hasLinkedSpouse
                                               ? Icons.link_rounded
                                               : Icons.favorite_rounded,
                                           size: 10,

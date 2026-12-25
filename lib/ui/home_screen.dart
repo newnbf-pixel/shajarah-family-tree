@@ -131,6 +131,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ctrl.selectMember(id, focusCanvas: true);
           _openMemberDetails(id);
         },
+        onJumpToCrossFamilyMember: (familyId, memberId) {
+          ctrl.navigateToMemberInFamily(familyId, memberId);
+          setState(() => _tabIndex = 1);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openMemberDetails(memberId);
+          });
+        },
       ),
     );
   }

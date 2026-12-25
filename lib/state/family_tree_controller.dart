@@ -524,10 +524,12 @@ class FamilyTreeController extends ChangeNotifier {
     }
 
     String? otherParentId;
+    String? otherParentFamId;
     if (resolvedMotherSpouseId != null && parent != null) {
       for (final sp in parent.spouses) {
         if (sp.id == resolvedMotherSpouseId && sp.linkedMemberId != null) {
           otherParentId = sp.linkedMemberId;
+          otherParentFamId = sp.linkedFamilyId;
           break;
         }
       }
@@ -540,6 +542,7 @@ class FamilyTreeController extends ChangeNotifier {
       parentId: parentId,
       motherSpouseId: resolvedMotherSpouseId,
       otherParentMemberId: otherParentId,
+      otherParentFamilyId: otherParentFamId,
       title: _cleanOptional(title),
       birthYear: birthYear,
       deathYear: isDeceased ? deathYear : null,
@@ -758,16 +761,128 @@ class FamilyTreeController extends ChangeNotifier {
     return newSibling;
   }
 
+  void _replaceFamilyById(FamilyTreeDocument updated) {
+    final idx = _families.indexWhere((f) => f.id == updated.id);
+    if (idx >= 0) {
+      _families[idx] = updated;
+    }
+  }
+
+  /// Switches to [familyId] if needed and focuses [memberId] on the tree.
+  void navigateToMemberInFamily(String familyId, String memberId) {
+    if (_activeFamilyId != familyId) {
+      selectFamily(familyId);
+    }
+    selectMember(memberId, focusCanvas: true);
+  }
+
+  /// Searches members across ALL saved families (optionally filtered to a single family),
+  /// prioritizing [preferGender] and current-family or other-family results cleanly.
+  List<CrossFamilyMemberRef> searchMembersAcrossAllFamilies(
+    String query, {
+    String? filterFamilyId,
+    Gender? preferGender,
+    String? excludeFamilyId,
+    String? excludeMemberId,
+  }) {
+    final q = query.trim().toLowerCase();
+    final results = <CrossFamilyMemberRef>[];
+
+    for (final fam in _families) {
+      if (filterFamilyId != null && fam.id != filterFamilyId) continue;
+      final isCurrent = fam.id == document.id;
+      final famIntel = isCurrent ? _intel : BranchIntelligence(document: fam);
+
+      for (final m in fam.members) {
+        if (excludeMemberId != null &&
+            m.id == excludeMemberId &&
+            (excludeFamilyId == null || fam.id == excludeFamilyId)) {
+          continue;
+        }
+        final lineage = famIntel.metaById[m.id]?.fullPaternalLineage ?? m.name;
+        if (q.isNotEmpty) {
+          final matches = m.displayNameWithTitle.toLowerCase().contains(q) ||
+              lineage.toLowerCase().contains(q) ||
+              fam.familyName.toLowerCase().contains(q);
+          if (!matches) continue;
+        }
+        results.add(
+          CrossFamilyMemberRef(
+            familyId: fam.id,
+            familyName: fam.familyName,
+            member: m,
+            fullLineage: lineage,
+            isCurrentFamily: isCurrent,
+          ),
+        );
+      }
+    }
+
+    results.sort((a, b) {
+      if (preferGender != null) {
+        final ag = a.member.gender == preferGender ? 0 : 1;
+        final bg = b.member.gender == preferGender ? 0 : 1;
+        if (ag != bg) return ag.compareTo(bg);
+      }
+      final famCmp = a.familyName.compareTo(b.familyName);
+      if (famCmp != 0) return famCmp;
+      return a.member.name.compareTo(b.member.name);
+    });
+    return results;
+  }
+
+  /// Returns children residing in OTHER saved families where ([familyId], [memberId])
+  /// is linked as their mother / second parent.
+  List<CrossFamilyMemberRef> crossFamilyChildrenOf(
+    String familyId,
+    String memberId,
+  ) {
+    final results = <CrossFamilyMemberRef>[];
+    for (final fam in _families) {
+      if (fam.id == familyId) continue;
+      final famIntel = BranchIntelligence(document: fam);
+      for (final m in fam.members) {
+        var matched =
+            m.otherParentMemberId == memberId && m.otherParentFamilyId == familyId;
+        if (!matched && m.parentId != null && m.motherSpouseId != null) {
+          final p = famIntel.memberById[m.parentId!];
+          if (p != null) {
+            for (final sp in p.spouses) {
+              if (sp.id == m.motherSpouseId &&
+                  sp.linkedMemberId == memberId &&
+                  sp.linkedFamilyId == familyId) {
+                matched = true;
+                break;
+              }
+            }
+          }
+        }
+        if (matched) {
+          results.add(
+            CrossFamilyMemberRef(
+              familyId: fam.id,
+              familyName: fam.familyName,
+              member: m,
+              fullLineage: famIntel.metaById[m.id]?.fullPaternalLineage ?? m.name,
+              isCurrentFamily: false,
+            ),
+          );
+        }
+      }
+    }
+    return results;
+  }
+
   void updateMember(FamilyMember updated) {
     if (!hasActiveFamily) return;
+    final activeFamId = document.id;
     final next = document.members.map((m) {
       if (m.id == updated.id) return updated;
-      // Keep intra-family spouse cached names in sync if this member was renamed.
-      if (m.spouses.any((s) => s.linkedMemberId == updated.id)) {
+      if (m.spouses.any((s) => !s.isCrossFamily && s.linkedMemberId == updated.id)) {
         return m.copyWith(
           spouses: m.spouses
               .map(
-                (s) => s.linkedMemberId == updated.id
+                (s) => (!s.isCrossFamily && s.linkedMemberId == updated.id)
                     ? s.copyWith(name: updated.displayNameWithTitle)
                     : s,
               )
@@ -777,12 +892,41 @@ class FamilyTreeController extends ChangeNotifier {
       return m;
     }).toList();
     _replaceActiveDocument(document.copyWith(members: next));
+
+    // Also sync cached name for cross-family spouse links in other saved families
+    for (var i = 0; i < _families.length; i++) {
+      final fam = _families[i];
+      if (fam.id == activeFamId) continue;
+      var changed = false;
+      final syncedMembers = fam.members.map((m) {
+        if (m.spouses.any(
+          (s) => s.linkedFamilyId == activeFamId && s.linkedMemberId == updated.id,
+        )) {
+          changed = true;
+          return m.copyWith(
+            spouses: m.spouses
+                .map(
+                  (s) => (s.linkedFamilyId == activeFamId &&
+                          s.linkedMemberId == updated.id)
+                      ? s.copyWith(name: updated.displayNameWithTitle)
+                      : s,
+                )
+                .toList(),
+          );
+        }
+        return m;
+      }).toList();
+      if (changed) {
+        _families[i] = fam.copyWith(members: syncedMembers);
+      }
+    }
+
     _rebuildAll();
     notifyListeners();
     _persist();
   }
 
-  /// Adds an external spouse (from outside the family tree).
+  /// Adds an external spouse (from outside all saved families).
   SpouseInfo? addSpouse({
     required String memberId,
     required String spouseName,
@@ -806,15 +950,55 @@ class FamilyTreeController extends ChangeNotifier {
     required String memberBId,
     String? notes,
   }) {
-    if (!hasActiveFamily) return 'لا توجد عائلة مفتوحة.';
-    if (memberAId == memberBId) return 'لا يمكن ربط الفرد بنفسه.';
-    final memberA = _intel.memberById[memberAId];
-    final memberB = _intel.memberById[memberBId];
-    if (memberA == null || memberB == null) {
-      return 'تعذر العثور على أحد الزوجين في الشجرة.';
+    final (_, err) = linkSpouseFromFamily(
+      memberId: memberAId,
+      targetFamilyId: document.id,
+      targetMemberId: memberBId,
+      notes: notes,
+    );
+    return err;
+  }
+
+  /// Links [memberId] (in the active family) with [targetMemberId] in ANY saved family
+  /// ([targetFamilyId] can be the active family OR another saved family!), bi-directionally.
+  /// Returns `(createdSpouseInfoOnActiveMember, errorMessage)`.
+  (SpouseInfo?, String?) linkSpouseFromFamily({
+    required String memberId,
+    required String targetFamilyId,
+    required String targetMemberId,
+    String? notes,
+  }) {
+    if (!hasActiveFamily) return (null, 'لا توجد عائلة مفتوحة.');
+    final activeFam = document;
+    final memberA = _intel.memberById[memberId];
+    if (memberA == null) return (null, 'تعذر العثور على الفرد في الشجرة.');
+
+    final isSameFamily = targetFamilyId == activeFam.id;
+    if (isSameFamily && memberId == targetMemberId) {
+      return (null, 'لا يمكن ربط الفرد بنفسه.');
     }
-    if (memberA.spouses.any((s) => s.linkedMemberId == memberBId)) {
-      return 'الزوجان مرتبطان بالفعل.';
+
+    final targetFam = isSameFamily ? activeFam : familyById(targetFamilyId);
+    if (targetFam == null) return (null, 'تعذر العثور على العائلة المختارة.');
+
+    FamilyMember? memberB;
+    for (final m in targetFam.members) {
+      if (m.id == targetMemberId) {
+        memberB = m;
+        break;
+      }
+    }
+    if (memberB == null) return (null, 'تعذر العثور على الزوج/ة في العائلة.');
+
+    // Check if already linked — if so, return existing SpouseInfo cleanly
+    for (final s in memberA.spouses) {
+      final matchesTarget = isSameFamily
+          ? (!s.isCrossFamily && s.linkedMemberId == targetMemberId)
+          : (s.linkedFamilyId == targetFamilyId &&
+              s.linkedMemberId == targetMemberId);
+      if (matchesTarget) {
+        return (s, 'الزوجان مرتبطان بالفعل.');
+      }
     }
 
     final cleanNotes = _cleanOptional(notes);
@@ -823,33 +1007,56 @@ class FamilyTreeController extends ChangeNotifier {
       name: memberB.displayNameWithTitle,
       notes: cleanNotes,
       linkedMemberId: memberB.id,
+      linkedFamilyId: isSameFamily ? null : targetFam.id,
+      linkedFamilyName: isSameFamily ? null : targetFam.familyName,
     );
     final spouseForB = SpouseInfo(
       id: _generateId('sp'),
       name: memberA.displayNameWithTitle,
       notes: cleanNotes,
       linkedMemberId: memberA.id,
+      linkedFamilyId: isSameFamily ? null : activeFam.id,
+      linkedFamilyName: isSameFamily ? null : activeFam.familyName,
     );
 
-    final next = document.members.map((m) {
-      if (m.id == memberA.id) {
-        return m.copyWith(spouses: [...m.spouses, spouseForA]);
-      }
-      if (m.id == memberB.id) {
-        return m.copyWith(spouses: [...m.spouses, spouseForB]);
-      }
-      return m;
-    }).toList();
+    if (isSameFamily) {
+      final next = activeFam.members.map((m) {
+        if (m.id == memberA.id) {
+          return m.copyWith(spouses: [...m.spouses, spouseForA]);
+        }
+        if (m.id == memberB!.id) {
+          return m.copyWith(spouses: [...m.spouses, spouseForB]);
+        }
+        return m;
+      }).toList();
+      _replaceActiveDocument(activeFam.copyWith(members: next));
+    } else {
+      final nextA = activeFam.members
+          .map(
+            (m) => m.id == memberA.id
+                ? m.copyWith(spouses: [...m.spouses, spouseForA])
+                : m,
+          )
+          .toList();
+      final nextB = targetFam.members
+          .map(
+            (m) => m.id == memberB!.id
+                ? m.copyWith(spouses: [...m.spouses, spouseForB])
+                : m,
+          )
+          .toList();
+      _replaceActiveDocument(activeFam.copyWith(members: nextA));
+      _replaceFamilyById(targetFam.copyWith(members: nextB));
+    }
 
-    _replaceActiveDocument(document.copyWith(members: next));
     _rebuildAll();
     notifyListeners();
     _persist();
-    return null;
+    return (spouseForA, null);
   }
 
-  /// Removes a spouse entry (and automatically unlinks the reciprocal link if intra-family,
-  /// plus clears any child motherSpouseId referencing the removed spouse).
+  /// Removes a spouse entry (and automatically unlinks the reciprocal link in either
+  /// the same family OR another saved family, plus clears child motherSpouseId references).
   void removeSpouse({required String memberId, required String spouseId}) {
     final member = _intel.memberById[memberId];
     if (member == null) return;
@@ -863,6 +1070,8 @@ class FamilyTreeController extends ChangeNotifier {
     }
     if (removed == null) return;
     final linkedOtherId = removed.linkedMemberId;
+    final linkedOtherFamId = removed.linkedFamilyId;
+    final activeFamId = document.id;
 
     final next = document.members.map((m) {
       var cur = m;
@@ -870,21 +1079,67 @@ class FamilyTreeController extends ChangeNotifier {
         cur = cur.copyWith(
           spouses: cur.spouses.where((s) => s.id != spouseId).toList(),
         );
-      } else if (linkedOtherId != null && cur.id == linkedOtherId) {
+      } else if (linkedOtherId != null &&
+          linkedOtherFamId == null &&
+          cur.id == linkedOtherId) {
         cur = cur.copyWith(
           spouses: cur.spouses
-              .where((s) => s.linkedMemberId != memberId)
+              .where((s) => s.isCrossFamily || s.linkedMemberId != memberId)
               .toList(),
         );
       }
 
       if (cur.parentId == memberId && cur.motherSpouseId == spouseId) {
-        cur = cur.copyWith(motherSpouseId: null, otherParentMemberId: null);
+        cur = cur.copyWith(
+          motherSpouseId: null,
+          otherParentMemberId: null,
+          otherParentFamilyId: null,
+        );
       }
       return cur;
     }).toList();
 
     _replaceActiveDocument(document.copyWith(members: next));
+
+    // Also remove reciprocal link from the other saved family if cross-family
+    if (linkedOtherId != null && linkedOtherFamId != null) {
+      final otherFam = familyById(linkedOtherFamId);
+      if (otherFam != null) {
+        final removedReciprocalIds = <String>{};
+        for (final m in otherFam.members) {
+          if (m.id == linkedOtherId) {
+            for (final s in m.spouses) {
+              if (s.linkedFamilyId == activeFamId &&
+                  s.linkedMemberId == memberId) {
+                removedReciprocalIds.add(s.id);
+              }
+            }
+          }
+        }
+        final nextOther = otherFam.members.map((m) {
+          var cur = m;
+          if (cur.id == linkedOtherId) {
+            cur = cur.copyWith(
+              spouses: cur.spouses
+                  .where((s) => !removedReciprocalIds.contains(s.id))
+                  .toList(),
+            );
+          }
+          if (cur.parentId == linkedOtherId &&
+              cur.motherSpouseId != null &&
+              removedReciprocalIds.contains(cur.motherSpouseId)) {
+            cur = cur.copyWith(
+              motherSpouseId: null,
+              otherParentMemberId: null,
+              otherParentFamilyId: null,
+            );
+          }
+          return cur;
+        }).toList();
+        _replaceFamilyById(otherFam.copyWith(members: nextOther));
+      }
+    }
+
     _rebuildAll();
     notifyListeners();
     _persist();
@@ -899,12 +1154,14 @@ class FamilyTreeController extends ChangeNotifier {
     if (child == null) return;
     final cleanSpouseId = _cleanOptional(motherSpouseId);
     String? otherParentId;
+    String? otherParentFamId;
     if (cleanSpouseId != null && child.parentId != null) {
       final parent = _intel.memberById[child.parentId!];
       if (parent != null) {
         for (final sp in parent.spouses) {
           if (sp.id == cleanSpouseId) {
             otherParentId = sp.linkedMemberId;
+            otherParentFamId = sp.linkedFamilyId;
             break;
           }
         }
@@ -914,8 +1171,56 @@ class FamilyTreeController extends ChangeNotifier {
       child.copyWith(
         motherSpouseId: cleanSpouseId,
         otherParentMemberId: otherParentId,
+        otherParentFamilyId: otherParentFamId,
       ),
     );
+  }
+
+  /// Selects a mother for [childId] directly from ANY saved family!
+  /// Automatically links her as a spouse of the child's parent (bi-directionally) if not already linked,
+  /// then assigns her as the child's mother.
+  String? assignChildMotherFromFamily({
+    required String childId,
+    required String motherFamilyId,
+    required String motherMemberId,
+  }) {
+    final child = _intel.memberById[childId];
+    if (child == null) return 'تعذر العثور على الابن في الشجرة.';
+    final parentId = child.parentId;
+    if (parentId == null) {
+      // Root member: save as knownMotherName for smart maternal linking
+      final fam = familyById(motherFamilyId);
+      FamilyMember? mom;
+      if (fam != null) {
+        for (final m in fam.members) {
+          if (m.id == motherMemberId) {
+            mom = m;
+            break;
+          }
+        }
+      }
+      if (mom == null) return 'تعذر العثور على الأم المختارة.';
+      updateMember(
+        child.copyWith(
+          knownMotherName: mom.displayNameWithTitle,
+          otherParentMemberId: mom.id,
+          otherParentFamilyId:
+              motherFamilyId == document.id ? null : motherFamilyId,
+        ),
+      );
+      return null;
+    }
+
+    final (spouseInfo, err) = linkSpouseFromFamily(
+      memberId: parentId,
+      targetFamilyId: motherFamilyId,
+      targetMemberId: motherMemberId,
+    );
+    if (spouseInfo == null) {
+      return err ?? 'تعذر ربط الأم بالأب.';
+    }
+    assignChildMother(childId: childId, motherSpouseId: spouseInfo.id);
+    return null;
   }
 
   void updateBranchCustomization({

@@ -157,11 +157,13 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
       case MemberEditorMode.editExisting:
         if (_existing != null) {
           String? otherParentId;
+          String? otherParentFamId;
           final parent = _parentMember;
           if (_motherSpouseId != null && parent != null) {
             for (final sp in parent.spouses) {
               if (sp.id == _motherSpouseId) {
                 otherParentId = sp.linkedMemberId;
+                otherParentFamId = sp.linkedFamilyId;
                 break;
               }
             }
@@ -172,6 +174,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
               gender: _gender,
               motherSpouseId: _motherSpouseId,
               otherParentMemberId: otherParentId,
+              otherParentFamilyId: otherParentFamId,
               title: _titleCtrl.text.trim().isEmpty
                   ? null
                   : _titleCtrl.text.trim(),
@@ -594,7 +597,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                 child: Text(
                   parentSpouses.length > 1
                       ? 'تحديد $secondParentLabel (لتعدد الزوجات لدى ${parent.name})'
-                      : secondParentLabel,
+                      : 'تحديد $secondParentLabel',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
@@ -626,9 +629,11 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                     }
                   });
                 },
-                icon: const Icon(Icons.add_rounded, size: 16),
+                icon: const Icon(Icons.family_restroom_rounded, size: 15),
                 label: Text(
-                  parent.gender == Gender.male ? 'إضافة زوجة' : 'إضافة زوج',
+                  parent.gender == Gender.male
+                      ? 'اختيار الأم من العوائل'
+                      : 'اختيار الأب من العوائل',
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
@@ -636,7 +641,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
           ),
           if (parentSpouses.isEmpty)
             Text(
-              'لم تُضف زوجة لـ ${parent.name} بعد — يمكنك إضافتها الآن أو لاحقاً.',
+              'اضغط «اختيار الأم من العوائل» لاختيار الأم من أي عائلة محفوظة أو إضافة اسمها.',
               style: TextStyle(
                 fontSize: 11.5,
                 color: isDark ? Colors.white60 : Colors.black54,
@@ -655,6 +660,9 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                           .spouseBadgeColor(parent.id, sp.id);
                       final selected = _motherSpouseId == sp.id;
                       final name = widget.controller.intel.resolveSpouseName(sp);
+                      final tag = sp.isCrossFamily
+                          ? '$name (${sp.linkedFamilyName ?? 'عائلة أخرى'})'
+                          : (sp.isFromSameFamily ? '$name (من العائلة)' : name);
                       return ChoiceChip(
                         selected: selected,
                         selectedColor: color,
@@ -667,7 +675,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                           ),
                         ),
                         label: Text(
-                          sp.isFromSameFamily ? '$name (من العائلة)' : name,
+                          tag,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

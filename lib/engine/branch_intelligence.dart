@@ -38,9 +38,9 @@ class BranchIntelligence {
     return _spouseBadgePalette[idx % _spouseBadgePalette.length];
   }
 
-  /// Resolves the live display name of a [SpouseInfo], staying synced if linked to a family member.
+  /// Resolves the live display name of a [SpouseInfo], staying synced if linked inside this family.
   String resolveSpouseName(SpouseInfo spouse) {
-    if (spouse.linkedMemberId != null) {
+    if (!spouse.isCrossFamily && spouse.linkedMemberId != null) {
       final linked = memberById[spouse.linkedMemberId!];
       if (linked != null) return linked.displayNameWithTitle;
     }
@@ -100,10 +100,11 @@ class BranchIntelligence {
       memberById[m.id] = m;
     }
 
-    // Collect deduplicated intra-family marriages
+    // Collect deduplicated intra-family marriages (spouses inside THIS same tree)
     final seenPairs = <String>{};
     for (final m in document.members) {
       for (final sp in m.spouses) {
+        if (sp.isCrossFamily) continue;
         final otherId = sp.linkedMemberId;
         if (otherId != null &&
             otherId != m.id &&
@@ -241,6 +242,8 @@ class BranchIntelligence {
       // Resolve second parent attribution (mother if parent is male, father if parent is a shared mother)
       String? motherName;
       String? motherLinkedId = node.otherParentMemberId;
+      String? motherLinkedFamilyId = node.otherParentFamilyId;
+      String? motherLinkedFamilyName;
       Color? motherColor;
       var parentMultiSpouses = false;
       var parentIsFemale = false;
@@ -266,12 +269,15 @@ class BranchIntelligence {
           if (matchedSpouse != null) {
             motherName = resolveSpouseName(matchedSpouse);
             motherLinkedId ??= matchedSpouse.linkedMemberId;
+            motherLinkedFamilyId ??= matchedSpouse.linkedFamilyId;
+            motherLinkedFamilyName = matchedSpouse.linkedFamilyName;
             motherColor = spouseBadgeColor(parent.id, matchedSpouse.id);
           } else if (node.paternalFatherName != null &&
               node.paternalFatherName!.trim().isNotEmpty) {
             motherName = node.paternalFatherName!.trim();
             motherColor = _spouseBadgePalette.first;
           } else if (motherLinkedId != null &&
+              motherLinkedFamilyId == null &&
               memberById.containsKey(motherLinkedId)) {
             motherName = memberById[motherLinkedId]!.displayNameWithTitle;
             motherColor = _spouseBadgePalette.first;
@@ -308,6 +314,8 @@ class BranchIntelligence {
         fullPaternalLineage: fullLineage,
         motherName: motherName,
         motherLinkedMemberId: motherLinkedId,
+        motherLinkedFamilyId: motherLinkedFamilyId,
+        motherLinkedFamilyName: motherLinkedFamilyName,
         motherBadgeColor: motherColor,
         parentHasMultipleSpouses: parentMultiSpouses,
         parentIsFemale: parentIsFemale,
