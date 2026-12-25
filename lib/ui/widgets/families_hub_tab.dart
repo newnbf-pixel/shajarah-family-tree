@@ -12,6 +12,7 @@ class FamiliesHubTab extends StatelessWidget {
     required this.onCreateFamily,
     required this.onOpenFamilyTree,
     required this.onLinkFamilies,
+    required this.onLinkByMother,
     required this.onImportBackup,
   });
 
@@ -24,6 +25,10 @@ class FamiliesHubTab extends StatelessWidget {
     String? targetMemberId,
     String? initialSharedMotherName,
   }) onLinkFamilies;
+  final void Function({
+    List<String> preselectedFamilyIds,
+    String? initialMotherName,
+  }) onLinkByMother;
   final VoidCallback onImportBackup;
 
   @override
@@ -137,6 +142,32 @@ class FamiliesHubTab extends StatelessWidget {
           ],
         ),
 
+        // Dedicated 1-tap shortcut for linking families via ONE Mother (إخوة لأم)!
+        if (families.length >= 2) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: () => onLinkByMother(),
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    Colors.pink.shade400.withValues(alpha: isDark ? 0.22 : 0.11),
+                foregroundColor:
+                    isDark ? Colors.pink.shade200 : Colors.pink.shade700,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.favorite_rounded, size: 18),
+              label: const Text(
+                'ربط عوائل بأم واحدة (إخوة لأم)',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+
         // Smart Shared-Mother Match Banner(s) — Maternal Half-Siblings (إخوة لأم)!
         for (final mGroup in motherMatches) ...[
           const SizedBox(height: 14),
@@ -179,7 +210,7 @@ class FamiliesHubTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'تشترك ${mGroup.familyIds.length} عوائل (${mGroup.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في أم واحدة. يمكنك ربطها كإخوة لأم مع حفظ نسب كل عائلة لأبيها.',
+                  'تشترك ${mGroup.familyIds.length} عوائل (${mGroup.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في أم واحدة. اضغط للربط المباشر بضغطة واحدة.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.45,
@@ -189,14 +220,16 @@ class FamiliesHubTab extends StatelessWidget {
                 const SizedBox(height: 10),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => onLinkFamilies(
-                      initialFamilyIds: mGroup.familyIds,
-                      strategy: FamilyMergeStrategy.uniteUnderSharedMother,
-                      initialSharedMotherName: mGroup.displayMotherName,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.pink.shade400,
+                    ),
+                    onPressed: () => onLinkByMother(
+                      preselectedFamilyIds: mGroup.familyIds,
+                      initialMotherName: mGroup.displayMotherName,
                     ),
                     icon: const Icon(Icons.link_rounded, size: 18),
-                    label: const Text('ربط كإخوة لأم'),
+                    label: const Text('ربط سريع بالأم الآن'),
                   ),
                 ),
               ],
@@ -333,6 +366,9 @@ class FamiliesHubTab extends StatelessWidget {
             family: fam,
             isActive: controller.document.id == fam.id,
             onOpen: () => onOpenFamilyTree(fam.id),
+            onLinkByMother: families.length >= 2
+                ? () => onLinkByMother(preselectedFamilyIds: [fam.id])
+                : null,
             onDelete: () => _confirmDeleteFamily(context, fam),
           ),
       ],
@@ -375,12 +411,14 @@ class _FamilyCard extends StatelessWidget {
     required this.isActive,
     required this.onOpen,
     required this.onDelete,
+    this.onLinkByMother,
   });
 
   final FamilyTreeDocument family;
   final bool isActive;
   final VoidCallback onOpen;
   final VoidCallback onDelete;
+  final VoidCallback? onLinkByMother;
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +522,16 @@ class _FamilyCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (onLinkByMother != null)
+                      IconButton(
+                        tooltip: 'ربط هذه العائلة بأخرى عبر أم واحدة',
+                        onPressed: onLinkByMother,
+                        icon: Icon(
+                          Icons.favorite_border_rounded,
+                          color: Colors.pink.shade400,
+                          size: 20,
+                        ),
+                      ),
                     IconButton(
                       onPressed: onDelete,
                       icon: Icon(

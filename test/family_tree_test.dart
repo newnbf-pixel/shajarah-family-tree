@@ -412,6 +412,63 @@ void main() {
       expect(ctrl.intel.computeKinship(a.id, b.id)?.relationshipTitle, 'الأخ الشقيق');
       expect(ctrl.intel.computeKinship(a.id, c.id)?.relationshipTitle, 'الأخ لأب');
     });
+
+    test('linking a 3rd family into an existing Shared-Mother tree absorbs cleanly without duplicating mother', () {
+      final ctrl = FamilyTreeController();
+      final f1 = ctrl.createFamily(familyName: 'آل سعد', rootName: 'خالد', rootFatherName: 'سعد');
+      final f2 = ctrl.createFamily(familyName: 'آل منصور', rootName: 'فهد', rootFatherName: 'منصور');
+
+      final merged12 = ctrl.linkOrMergeFamilies(
+        familyIds: [f1.id, f2.id],
+        strategy: FamilyMergeStrategy.uniteUnderSharedMother,
+        unifiedFamilyName: 'أبناء نورة',
+        newSharedRootName: 'نورة',
+        keepOriginalFamilies: false,
+      )!;
+
+      // Later user creates a 3rd family (سلطان) and links it into the existing "أبناء نورة" tree!
+      final f3 = ctrl.createFamily(familyName: 'آل راشد', rootName: 'سلطان', rootFatherName: 'راشد');
+      final merged123 = ctrl.linkOrMergeFamilies(
+        familyIds: [merged12.id, f3.id],
+        strategy: FamilyMergeStrategy.uniteUnderSharedMother,
+        unifiedFamilyName: 'أبناء نورة (3 عوائل)',
+        newSharedRootName: 'نوره',
+        keepOriginalFamilies: false,
+      )!;
+
+      // Must have exactly 1 mother root + 3 direct half-brother branches = 4 members!
+      expect(merged123.members.length, 4);
+      final root = merged123.rootMember!;
+      expect(root.gender, Gender.female);
+      expect(ctrl.intel.childrenByParentId[root.id]?.length, 3);
+      expect(root.spouses.length, 3);
+    });
+
+    test('addMaternalHalfSiblingToRoot works both on a male founder and on an existing Shared Mother', () {
+      final ctrl = FamilyTreeController();
+      ctrl.createFamily(familyName: 'عائلة خالد', rootName: 'خالد', rootFatherName: 'سعد');
+
+      // Add 1st maternal half-brother directly inside the tree
+      final fahad = ctrl.addMaternalHalfSiblingToRoot(
+        sharedMotherName: 'نورة',
+        siblingName: 'فهد',
+        siblingFatherName: 'منصور',
+        currentRootFatherName: 'سعد',
+      );
+      expect(ctrl.document.rootMember?.name, 'نورة');
+      expect(ctrl.document.rootMember?.gender, Gender.female);
+      expect(ctrl.document.members.length, 3);
+
+      // Add 2nd maternal half-sister directly under the now-existing Shared Mother
+      final sara = ctrl.addMaternalHalfSiblingToRoot(
+        sharedMotherName: 'نورة',
+        siblingName: 'سارة',
+        siblingGender: Gender.female,
+        siblingFatherName: 'علي',
+      );
+      expect(ctrl.document.members.length, 4);
+      expect(ctrl.intel.computeKinship(fahad.id, sara.id)?.relationshipTitle, 'الأخت لأم');
+    });
   });
 
   testWidgets('ShajarahApp launches cleanly with empty state and zero preloaded data', (tester) async {

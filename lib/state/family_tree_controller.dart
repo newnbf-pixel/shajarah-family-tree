@@ -622,6 +622,142 @@ class FamilyTreeController extends ChangeNotifier {
     return newRoot;
   }
 
+  /// Directly adds a maternal half-brother or half-sister (أخ/أخت لأم) alongside the current root!
+  /// - If the current root is already a Shared Mother (Gender.female), adds the new half-sibling
+  ///   branch directly under her with their own father.
+  /// - Otherwise, promotes the Shared Mother above the current root and places BOTH the current root
+  ///   and the new half-sibling side-by-side as distinct color-coded maternal half-sibling branches!
+  FamilyMember addMaternalHalfSiblingToRoot({
+    required String sharedMotherName,
+    required String siblingName,
+    Gender siblingGender = Gender.male,
+    String? siblingFatherName,
+    String? currentRootFatherName,
+  }) {
+    final currentRoot = _intel.memberById[document.rootId]!;
+    final cleanSiblingName = siblingName.trim();
+    final cleanSiblingFather =
+        _cleanOptional(siblingFatherName) ?? 'والد $cleanSiblingName';
+
+    if (currentRoot.gender == Gender.female) {
+      // Current root is ALREADY the Shared Mother! Add husband + new child branch directly.
+      final existingKids = _intel.childrenByParentId[currentRoot.id] ?? const [];
+      var husbandId = '';
+      final normFather =
+          FamilyLinkerEngine.normalizeArabicName(cleanSiblingFather);
+      for (final sp in currentRoot.spouses) {
+        if (FamilyLinkerEngine.normalizeArabicName(sp.name) == normFather) {
+          husbandId = sp.id;
+          break;
+        }
+      }
+      var updatedMother = currentRoot;
+      if (husbandId.isEmpty) {
+        husbandId = _generateId('hsp');
+        updatedMother = currentRoot.copyWith(
+          spouses: [
+            ...currentRoot.spouses,
+            SpouseInfo(id: husbandId, name: cleanSiblingFather),
+          ],
+        );
+      }
+
+      final newSibling = FamilyMember(
+        id: _generateId('m'),
+        name: cleanSiblingName,
+        gender: siblingGender,
+        parentId: currentRoot.id,
+        motherSpouseId: husbandId,
+        paternalFatherName: cleanSiblingFather,
+        isBranchAnchor: true,
+        branchTitle: 'فرع $cleanSiblingName',
+        sortOrder: existingKids.length,
+      );
+
+      final updatedMembers = [
+        for (final m in document.members)
+          if (m.id == currentRoot.id) updatedMother else m,
+        newSibling,
+      ];
+      _replaceActiveDocument(document.copyWith(members: updatedMembers));
+      _selectedMemberId = newSibling.id;
+      _rebuildAll();
+      notifyListeners();
+      _persist();
+      onRequestFocusNode?.call(newSibling.id);
+      return newSibling;
+    }
+
+    // Current root is a founder (male/other) -> promote Shared Mother above him & add his maternal half-sibling!
+    final motherId = _generateId('mroot');
+    final curFather = _cleanOptional(currentRootFatherName) ??
+        currentRoot.paternalFatherName ??
+        'والد ${currentRoot.name}';
+    final h1Id = _generateId('hsp');
+    final h2Id = _generateId('hsp');
+
+    final mother = FamilyMember(
+      id: motherId,
+      name: sharedMotherName.trim().isEmpty
+          ? 'الأم الجامعة'
+          : sharedMotherName.trim(),
+      title: 'الوالدة',
+      gender: Gender.female,
+      isDeceased: true,
+      spouses: [
+        SpouseInfo(id: h1Id, name: curFather),
+        SpouseInfo(id: h2Id, name: cleanSiblingFather),
+      ],
+      sortOrder: 0,
+    );
+
+    final newSibling = FamilyMember(
+      id: _generateId('m'),
+      name: cleanSiblingName,
+      gender: siblingGender,
+      parentId: motherId,
+      motherSpouseId: h2Id,
+      paternalFatherName: cleanSiblingFather,
+      isBranchAnchor: true,
+      branchTitle: 'فرع $cleanSiblingName',
+      sortOrder: 1,
+    );
+
+    final updatedMembers = document.members.map((m) {
+      if (m.id == currentRoot.id) {
+        return m.copyWith(
+          parentId: motherId,
+          motherSpouseId: h1Id,
+          paternalFatherName: curFather,
+          isBranchAnchor: true,
+          branchTitle: m.branchTitle ?? 'فرع ${m.name}',
+          sortOrder: 0,
+        );
+      }
+      final hasExplicitCustom = m.isBranchAnchor &&
+          ((m.branchTitle != null && m.branchTitle!.isNotEmpty) ||
+              m.customColorValue != null);
+      if (m.isBranchAnchor && !hasExplicitCustom) {
+        return m.copyWith(isBranchAnchor: false);
+      }
+      return m;
+    }).toList();
+
+    _replaceActiveDocument(
+      document.copyWith(
+        rootId: motherId,
+        members: [mother, ...updatedMembers, newSibling],
+      ),
+    );
+    _selectedMemberId = newSibling.id;
+    _focusedBranchAnchorId = null;
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+    onRequestFocusNode?.call(newSibling.id);
+    return newSibling;
+  }
+
   void updateMember(FamilyMember updated) {
     if (!hasActiveFamily) return;
     final next = document.members.map((m) {

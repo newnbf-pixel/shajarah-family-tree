@@ -434,8 +434,9 @@ class FamilyLinkerEngine {
 
   /// Unites 2 or more families whose founders share ONE MOTHER (إخوة لأم — maternal half-siblings).
   /// - Root is the Shared Mother (Gender.female) carrying each distinct husband in [spouses].
-  /// - Each family's founder becomes a distinct color-coded primary branch linked to their own father
-  ///   via [motherSpouseId] AND [paternalFatherName], preserving authentic paternal lineage!
+  /// - Smart & Idempotent: if any selected family ALREADY has the same female Shared Mother as its root
+  ///   (e.g., when linking a 3rd or 4th family later), its existing husbands and branches are absorbed
+  ///   cleanly under the single unified Shared Mother without nesting mother inside mother!
   static FamilyTreeDocument _mergeUnderSharedMother({
     required List<FamilyTreeDocument> families,
     required String newFamilyName,
@@ -445,48 +446,154 @@ class FamilyLinkerEngine {
     required Map<String, String> fatherNamesByFamilyId,
     required String Function(String) nextId,
   }) {
+    final cleanMotherName = sharedMotherName.trim().isEmpty
+        ? 'الأم الجامعة'
+        : sharedMotherName.trim();
+    final normSharedMother = normalizeArabicName(cleanMotherName);
+
     final motherRootId = nextId('mroot');
     final husbands = <SpouseInfo>[];
     final husbandIdByNormName = <String, String>{};
-    final familyHusbandId = <String, String>{};
-    final familyFatherDisplay = <String, String>{};
+
+    String ensureHusband(String rawFatherName, {String? notes}) {
+      final clean = rawFatherName.trim();
+      final norm = normalizeArabicName(clean);
+      final existing = husbandIdByNormName[norm];
+      if (existing != null) return existing;
+      final newId = nextId('hsp');
+      husbandIdByNormName[norm] = newId;
+      husbands.add(
+        SpouseInfo(
+          id: newId,
+          name: clean,
+          notes: notes,
+        ),
+      );
+      return newId;
+    }
+
+    final allMembers = <FamilyMember>[];
+    var branchOrder = 0;
 
     for (var i = 0; i < families.length; i++) {
       final fam = families[i];
       final famRoot = _rootOf(fam);
-      final suppliedFather = fatherNamesByFamilyId[fam.id]?.trim();
-      final existingFather = famRoot?.paternalFatherName?.trim();
-      final fatherName = (suppliedFather != null && suppliedFather.isNotEmpty)
-          ? suppliedFather
-          : (existingFather != null && existingFather.isNotEmpty)
-              ? existingFather
-              : 'والد ${famRoot?.name ?? fam.familyName}';
+      if (famRoot == null) continue;
 
-      final normFather = normalizeArabicName(fatherName);
-      var husbandId = husbandIdByNormName[normFather];
-      if (husbandId == null) {
-        husbandId = nextId('hsp');
-        husbandIdByNormName[normFather] = husbandId;
-        husbands.add(
-          SpouseInfo(
-            id: husbandId,
-            name: fatherName,
-            notes: 'أب فرع ${fam.familyName}',
-          ),
+      final rootIsAlreadySameMother = famRoot.gender == Gender.female &&
+          normalizeArabicName(famRoot.name) == normSharedMother;
+
+      if (rootIsAlreadySameMother) {
+        // Absorb existing Shared-Mother tree cleanly without duplicating the mother!
+        final oldSpouseToNewHusband = <String, String>{};
+        for (final sp in famRoot.spouses) {
+          oldSpouseToNewHusband[sp.id] =
+              ensureHusband(sp.name, notes: sp.notes);
+        }
+
+        final idMap = <String, String>{famRoot.id: motherRootId};
+        for (final m in fam.members) {
+          if (m.id == famRoot.id) continue;
+          idMap[m.id] = nextId('m');
+        }
+
+        for (final m in fam.members) {
+          if (m.id == famRoot.id) continue;
+          final mappedParent = m.parentId != null ? idMap[m.parentId!] : null;
+          final isDirectChildOfMother = mappedParent == motherRootId;
+
+          String? mappedSpouseId = m.motherSpouseId;
+          if (isDirectChildOfMother) {
+            if (m.motherSpouseId != null &&
+                oldSpouseToNewHusband.containsKey(m.motherSpouseId)) {
+              mappedSpouseId = oldSpouseToNewHusband[m.motherSpouseId];
+            } else if (m.paternalFatherName != null &&
+                m.paternalFatherName!.trim().isNotEmpty) {
+              mappedSpouseId = ensureHusband(m.paternalFatherName!.trim());
+            }
+          }
+
+          allMembers.add(
+            m.copyWith(
+              id: idMap[m.id]!,
+              parentId: mappedParent ?? motherRootId,
+              motherSpouseId: mappedSpouseId,
+              otherParentMemberId: m.otherParentMemberId != null
+                  ? idMap[m.otherParentMemberId!]
+                  : null,
+              spouses: m.spouses
+                  .map(
+                    (s) => s.linkedMemberId != null
+                        ? s.copyWith(linkedMemberId: idMap[s.linkedMemberId!])
+                        : s,
+                  )
+                  .toList(),
+              isBranchAnchor: isDirectChildOfMother ? true : m.isBranchAnchor,
+              sortOrder: isDirectChildOfMother ? branchOrder++ : m.sortOrder,
+            ),
+          );
+        }
+      } else {
+        // Standard family whose founder is a maternal half-sibling child of the Shared Mother.
+        final suppliedFather = fatherNamesByFamilyId[fam.id]?.trim();
+        final existingFather = famRoot.paternalFatherName?.trim();
+        final fatherName = (suppliedFather != null && suppliedFather.isNotEmpty)
+            ? suppliedFather
+            : (existingFather != null && existingFather.isNotEmpty)
+                ? existingFather
+                : 'والد ${famRoot.name}';
+
+        final husbandId = ensureHusband(
+          fatherName,
+          notes: 'أب فرع ${fam.familyName}',
         );
+
+        final idMap = <String, String>{};
+        for (final m in fam.members) {
+          idMap[m.id] = nextId('m');
+        }
+
+        for (final m in fam.members) {
+          final isFamRoot = m.id == famRoot.id;
+          final hasExplicitSubBranch = !isFamRoot &&
+              m.isBranchAnchor &&
+              ((m.branchTitle != null && m.branchTitle!.isNotEmpty) ||
+                  m.customColorValue != null);
+
+          allMembers.add(
+            m.copyWith(
+              id: idMap[m.id]!,
+              parentId: isFamRoot ? motherRootId : idMap[m.parentId],
+              motherSpouseId: isFamRoot ? husbandId : m.motherSpouseId,
+              paternalFatherName:
+                  isFamRoot ? fatherName : m.paternalFatherName,
+              otherParentMemberId: m.otherParentMemberId != null
+                  ? idMap[m.otherParentMemberId!]
+                  : null,
+              spouses: m.spouses
+                  .map(
+                    (s) => s.linkedMemberId != null
+                        ? s.copyWith(linkedMemberId: idMap[s.linkedMemberId!])
+                        : s,
+                  )
+                  .toList(),
+              isBranchAnchor: isFamRoot ? true : hasExplicitSubBranch,
+              branchTitle: isFamRoot
+                  ? (m.branchTitle ?? fam.familyName)
+                  : m.branchTitle,
+              sortOrder: isFamRoot ? branchOrder++ : m.sortOrder,
+            ),
+          );
+        }
       }
-      familyHusbandId[fam.id] = husbandId;
-      familyFatherDisplay[fam.id] = fatherName;
     }
 
     final sharedMother = FamilyMember(
       id: motherRootId,
-      name: sharedMotherName.trim().isEmpty
-          ? 'الأم الجامعة'
-          : sharedMotherName.trim(),
+      name: cleanMotherName,
       title: sharedMotherTitle?.trim().isEmpty == true
           ? 'الوالدة'
-          : sharedMotherTitle?.trim(),
+          : (sharedMotherTitle?.trim() ?? 'الوالدة'),
       gender: Gender.female,
       isDeceased: true,
       spouses: husbands,
@@ -495,53 +602,6 @@ class FamilyLinkerEngine {
       sortOrder: 0,
     );
 
-    final allMembers = <FamilyMember>[sharedMother];
-
-    for (var i = 0; i < families.length; i++) {
-      final fam = families[i];
-      final famRoot = _rootOf(fam);
-      if (famRoot == null) continue;
-
-      final idMap = <String, String>{};
-      for (final m in fam.members) {
-        idMap[m.id] = nextId('m');
-      }
-
-      for (final m in fam.members) {
-        final isFamRoot = m.id == famRoot.id;
-        final hasExplicitSubBranch = !isFamRoot &&
-            m.isBranchAnchor &&
-            ((m.branchTitle != null && m.branchTitle!.isNotEmpty) ||
-                m.customColorValue != null);
-
-        allMembers.add(
-          m.copyWith(
-            id: idMap[m.id]!,
-            parentId: isFamRoot ? motherRootId : idMap[m.parentId],
-            motherSpouseId:
-                isFamRoot ? familyHusbandId[fam.id] : m.motherSpouseId,
-            paternalFatherName:
-                isFamRoot ? familyFatherDisplay[fam.id] : m.paternalFatherName,
-            otherParentMemberId: m.otherParentMemberId != null
-                ? idMap[m.otherParentMemberId!]
-                : null,
-            spouses: m.spouses
-                .map(
-                  (s) => s.linkedMemberId != null
-                      ? s.copyWith(linkedMemberId: idMap[s.linkedMemberId!])
-                      : s,
-                )
-                .toList(),
-            isBranchAnchor: isFamRoot ? true : hasExplicitSubBranch,
-            branchTitle: isFamRoot
-                ? (m.branchTitle ?? fam.familyName)
-                : m.branchTitle,
-            sortOrder: isFamRoot ? i : m.sortOrder,
-          ),
-        );
-      }
-    }
-
     return FamilyTreeDocument(
       id: newFamilyId,
       familyName: newFamilyName.trim().isEmpty
@@ -549,7 +609,7 @@ class FamilyLinkerEngine {
           : newFamilyName.trim(),
       subtitle: 'ربط ${families.length} عوائل عبر أم واحدة (إخوة لأم)',
       rootId: motherRootId,
-      members: allMembers,
+      members: [sharedMother, ...allMembers],
       linkedSourceNames: families.map((f) => f.familyName).toList(),
     );
   }

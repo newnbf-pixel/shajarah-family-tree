@@ -9,6 +9,7 @@ import 'widgets/branch_manager_sheet.dart';
 import 'widgets/create_family_sheet.dart';
 import 'widgets/families_hub_tab.dart';
 import 'widgets/kinship_sheet.dart';
+import 'widgets/link_by_mother_sheet.dart';
 import 'widgets/link_families_sheet.dart';
 import 'widgets/member_detail_sheet.dart';
 import 'widgets/member_editor_sheet.dart';
@@ -73,6 +74,30 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('تم ربط العوائل في شجرة موحدة بنجاح!'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openLinkByMotherSheet({
+    List<String> preselectedFamilyIds = const [],
+    String? initialMotherName,
+  }) async {
+    final mergedId = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => LinkByMotherSheet(
+        controller: ctrl,
+        preselectedFamilyIds: preselectedFamilyIds,
+        initialMotherName: initialMotherName,
+      ),
+    );
+    if (mergedId != null && mounted) {
+      setState(() => _tabIndex = 1);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم ربط العوائل بالأم الجامعة بنجاح!'),
         ),
       );
     }
@@ -443,6 +468,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   strategy: strategy,
                   targetMemberId: targetMemberId,
                   initialSharedMotherName: initialSharedMotherName,
+                ),
+                onLinkByMother: ({
+                  preselectedFamilyIds = const [],
+                  initialMotherName,
+                }) =>
+                    _openLinkByMotherSheet(
+                  preselectedFamilyIds: preselectedFamilyIds,
+                  initialMotherName: initialMotherName,
                 ),
                 onImportBackup: _openImportBackupDialog,
               ),

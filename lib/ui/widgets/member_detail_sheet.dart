@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
 import 'add_spouse_sheet.dart';
+import 'link_by_mother_sheet.dart';
 import 'member_editor_sheet.dart';
 
 class MemberDetailSheet extends StatelessWidget {
@@ -258,7 +259,7 @@ class MemberDetailSheet extends StatelessWidget {
                               icon: const Icon(Icons.hub_rounded, size: 18),
                               label: const Text('حساب القرابة'),
                             ),
-                            if (isRoot)
+                            if (isRoot) ...[
                               OutlinedButton.icon(
                                 onPressed: onPromoteNewRoot,
                                 icon: const Icon(
@@ -267,6 +268,30 @@ class MemberDetailSheet extends StatelessWidget {
                                 ),
                                 label: const Text('إضافة أب أعلى'),
                               ),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                  showModalBottomSheet<void>(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => AddMaternalHalfSiblingSheet(
+                                      controller: controller,
+                                    ),
+                                  );
+                                },
+                                icon: Icon(
+                                  Icons.favorite_rounded,
+                                  size: 17,
+                                  color: Colors.pink.shade400,
+                                ),
+                                label: Text(
+                                  member.gender == Gender.female
+                                      ? 'إضافة فرع (أخ لأم)'
+                                      : 'إضافة أخ/أخت لأم',
+                                ),
+                              ),
+                            ],
                           ],
                         ),
 
