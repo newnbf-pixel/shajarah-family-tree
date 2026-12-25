@@ -78,17 +78,17 @@ class TreeLayoutResult {
 /// - Vertical top-to-bottom pedigree (with Arabic RTL sibling ordering: eldest on right)
 /// - Horizontal right-to-left pedigree (root on right, expanding generations leftward)
 class TreeLayoutEngine {
-  static const double cardWidth = 184.0;
-  static const double cardHeight = 96.0;
+  static const double cardWidth = 168.0;
+  static const double cardHeight = 76.0;
   static const double horizontalSiblingGap = 24.0;
-  static const double verticalLevelGap = 64.0;
+  static const double verticalLevelGap = 52.0;
 
-  static const double horizontalCardWidth = 192.0;
-  static const double horizontalCardHeight = 88.0;
-  static const double horizontalLevelGap = 72.0;
-  static const double verticalSiblingGap = 24.0;
+  static const double horizontalCardWidth = 176.0;
+  static const double horizontalCardHeight = 72.0;
+  static const double horizontalLevelGap = 64.0;
+  static const double verticalSiblingGap = 20.0;
 
-  static const double canvasPadding = 128.0;
+  static const double canvasPadding = 112.0;
 
   static TreeLayoutResult compute({
     required BranchIntelligence intel,
@@ -97,6 +97,8 @@ class TreeLayoutEngine {
     required bool isDark,
     required bool isHorizontal,
     Set<String> highlightedEdgeNodeIds = const {},
+    double scaleFactor = 1.0,
+    Color? monochromeColor,
   }) {
     final rootId = intel.document.rootId;
     if (!intel.memberById.containsKey(rootId)) {
@@ -117,6 +119,8 @@ class TreeLayoutEngine {
         colorMode: colorMode,
         isDark: isDark,
         highlightedEdgeNodeIds: highlightedEdgeNodeIds,
+        scaleFactor: scaleFactor,
+        monochromeColor: monochromeColor,
       );
     }
 
@@ -127,6 +131,8 @@ class TreeLayoutEngine {
       colorMode: colorMode,
       isDark: isDark,
       highlightedEdgeNodeIds: highlightedEdgeNodeIds,
+      scaleFactor: scaleFactor,
+      monochromeColor: monochromeColor,
     );
   }
 
@@ -139,7 +145,14 @@ class TreeLayoutEngine {
     required BranchColorMode colorMode,
     required bool isDark,
     required Set<String> highlightedEdgeNodeIds,
+    required double scaleFactor,
+    Color? monochromeColor,
   }) {
+    final cw = cardWidth * scaleFactor;
+    final ch = cardHeight * scaleFactor;
+    final hGap = horizontalSiblingGap * scaleFactor;
+    final vGap = verticalLevelGap * scaleFactor;
+
     final subtreeWidth = <String, double>{};
     final visitedMeasure = <String>{};
 
@@ -149,18 +162,18 @@ class TreeLayoutEngine {
     }
 
     double measure(String id) {
-      if (!visitedMeasure.add(id)) return cardWidth;
+      if (!visitedMeasure.add(id)) return cw;
       final kids = visibleChildren(id);
       if (kids.isEmpty) {
-        subtreeWidth[id] = cardWidth;
-        return cardWidth;
+        subtreeWidth[id] = cw;
+        return cw;
       }
       var total = 0.0;
       for (var i = 0; i < kids.length; i++) {
         total += measure(kids[i].id);
-        if (i > 0) total += horizontalSiblingGap;
+        if (i > 0) total += hGap;
       }
-      final w = math.max(cardWidth, total);
+      final w = math.max(cw, total);
       subtreeWidth[id] = w;
       return w;
     }
@@ -175,10 +188,10 @@ class TreeLayoutEngine {
       if (!visitedPlace.add(id)) return;
       if (gen > maxGen) maxGen = gen;
 
-      final w = subtreeWidth[id] ?? cardWidth;
-      final nodeLeft = leftX + (w - cardWidth) / 2;
-      final nodeTop = canvasPadding + (gen - 1) * (cardHeight + verticalLevelGap);
-      final rect = Rect.fromLTWH(nodeLeft, nodeTop, cardWidth, cardHeight);
+      final w = subtreeWidth[id] ?? cw;
+      final nodeLeft = leftX + (w - cw) / 2;
+      final nodeTop = canvasPadding + (gen - 1) * (ch + vGap);
+      final rect = Rect.fromLTWH(nodeLeft, nodeTop, cw, ch);
 
       final isCollapsed = collapsedNodeIds.contains(id);
       final meta = intel.metaById[id];
@@ -199,15 +212,15 @@ class TreeLayoutEngine {
       final rtlKids = kids.reversed.toList();
       var childrenTotalWidth = 0.0;
       for (var i = 0; i < rtlKids.length; i++) {
-        childrenTotalWidth += subtreeWidth[rtlKids[i].id] ?? cardWidth;
-        if (i > 0) childrenTotalWidth += horizontalSiblingGap;
+        childrenTotalWidth += subtreeWidth[rtlKids[i].id] ?? cw;
+        if (i > 0) childrenTotalWidth += hGap;
       }
 
       var cursorX = leftX + (w - childrenTotalWidth) / 2;
       for (final kid in rtlKids) {
-        final kw = subtreeWidth[kid.id] ?? cardWidth;
+        final kw = subtreeWidth[kid.id] ?? cw;
         place(kid.id, cursorX, gen + 1);
-        cursorX += kw + horizontalSiblingGap;
+        cursorX += kw + hGap;
 
         final childNode = nodes[kid.id];
         if (childNode != null) {
@@ -215,6 +228,7 @@ class TreeLayoutEngine {
             kid.id,
             colorMode,
             isDark: isDark,
+            monochromeColor: monochromeColor,
           );
           final isHighlighted = highlightedEdgeNodeIds.contains(id) &&
               highlightedEdgeNodeIds.contains(kid.id);
@@ -237,12 +251,12 @@ class TreeLayoutEngine {
 
     final bands = <GenerationBand>[];
     for (var g = 1; g <= maxGen; g++) {
-      final top = canvasPadding + (g - 1) * (cardHeight + verticalLevelGap) - 18;
+      final top = canvasPadding + (g - 1) * (ch + vGap) - 16;
       bands.add(
         GenerationBand(
           generation: g,
           startCoord: top,
-          extent: cardHeight + 36,
+          extent: ch + 32,
           label: generationArabicLabel(g),
         ),
       );
@@ -251,9 +265,7 @@ class TreeLayoutEngine {
     final canvasWidth = math.max(900.0, totalTreeWidth + canvasPadding * 2);
     final canvasHeight = math.max(
       700.0,
-      canvasPadding * 2 +
-          maxGen * cardHeight +
-          (maxGen - 1) * verticalLevelGap,
+      canvasPadding * 2 + maxGen * ch + (maxGen - 1) * vGap,
     );
 
     return TreeLayoutResult(
@@ -273,7 +285,14 @@ class TreeLayoutEngine {
     required BranchColorMode colorMode,
     required bool isDark,
     required Set<String> highlightedEdgeNodeIds,
+    required double scaleFactor,
+    Color? monochromeColor,
   }) {
+    final cw = horizontalCardWidth * scaleFactor;
+    final ch = horizontalCardHeight * scaleFactor;
+    final lGap = horizontalLevelGap * scaleFactor;
+    final sGap = verticalSiblingGap * scaleFactor;
+
     final subtreeHeight = <String, double>{};
     final visitedMeasure = <String>{};
     var maxGen = 1;
@@ -284,26 +303,25 @@ class TreeLayoutEngine {
     }
 
     double measure(String id, int gen) {
-      if (!visitedMeasure.add(id)) return horizontalCardHeight;
+      if (!visitedMeasure.add(id)) return ch;
       if (gen > maxGen) maxGen = gen;
       final kids = visibleChildren(id);
       if (kids.isEmpty) {
-        subtreeHeight[id] = horizontalCardHeight;
-        return horizontalCardHeight;
+        subtreeHeight[id] = ch;
+        return ch;
       }
       var total = 0.0;
       for (var i = 0; i < kids.length; i++) {
         total += measure(kids[i].id, gen + 1);
-        if (i > 0) total += verticalSiblingGap;
+        if (i > 0) total += sGap;
       }
-      final h = math.max(horizontalCardHeight, total);
+      final h = math.max(ch, total);
       subtreeHeight[id] = h;
       return h;
     }
 
     final totalTreeHeight = measure(rootId, 1);
-    final totalTreeWidth =
-        maxGen * horizontalCardWidth + (maxGen - 1) * horizontalLevelGap;
+    final totalTreeWidth = maxGen * cw + (maxGen - 1) * lGap;
     final canvasWidth = math.max(900.0, totalTreeWidth + canvasPadding * 2);
     final canvasHeight = math.max(700.0, totalTreeHeight + canvasPadding * 2);
 
@@ -313,19 +331,11 @@ class TreeLayoutEngine {
 
     void place(String id, double topY, int gen) {
       if (!visitedPlace.add(id)) return;
-      final h = subtreeHeight[id] ?? horizontalCardHeight;
-      final nodeTop = topY + (h - horizontalCardHeight) / 2;
+      final h = subtreeHeight[id] ?? ch;
+      final nodeTop = topY + (h - ch) / 2;
       // Right-to-left: gen 1 on the far right, deeper generations move left.
-      final nodeLeft = canvasWidth -
-          canvasPadding -
-          gen * horizontalCardWidth -
-          (gen - 1) * horizontalLevelGap;
-      final rect = Rect.fromLTWH(
-        nodeLeft,
-        nodeTop,
-        horizontalCardWidth,
-        horizontalCardHeight,
-      );
+      final nodeLeft = canvasWidth - canvasPadding - gen * cw - (gen - 1) * lGap;
+      final rect = Rect.fromLTWH(nodeLeft, nodeTop, cw, ch);
 
       final isCollapsed = collapsedNodeIds.contains(id);
       final meta = intel.metaById[id];
@@ -344,15 +354,15 @@ class TreeLayoutEngine {
 
       var childrenTotalHeight = 0.0;
       for (var i = 0; i < kids.length; i++) {
-        childrenTotalHeight += subtreeHeight[kids[i].id] ?? horizontalCardHeight;
-        if (i > 0) childrenTotalHeight += verticalSiblingGap;
+        childrenTotalHeight += subtreeHeight[kids[i].id] ?? ch;
+        if (i > 0) childrenTotalHeight += sGap;
       }
 
       var cursorY = topY + (h - childrenTotalHeight) / 2;
       for (final kid in kids) {
-        final kh = subtreeHeight[kid.id] ?? horizontalCardHeight;
+        final kh = subtreeHeight[kid.id] ?? ch;
         place(kid.id, cursorY, gen + 1);
-        cursorY += kh + verticalSiblingGap;
+        cursorY += kh + sGap;
 
         final childNode = nodes[kid.id];
         if (childNode != null) {
@@ -360,6 +370,7 @@ class TreeLayoutEngine {
             kid.id,
             colorMode,
             isDark: isDark,
+            monochromeColor: monochromeColor,
           );
           final isHighlighted = highlightedEdgeNodeIds.contains(id) &&
               highlightedEdgeNodeIds.contains(kid.id);
@@ -382,16 +393,12 @@ class TreeLayoutEngine {
 
     final bands = <GenerationBand>[];
     for (var g = 1; g <= maxGen; g++) {
-      final left = canvasWidth -
-          canvasPadding -
-          g * horizontalCardWidth -
-          (g - 1) * horizontalLevelGap -
-          16;
+      final left = canvasWidth - canvasPadding - g * cw - (g - 1) * lGap - 16;
       bands.add(
         GenerationBand(
           generation: g,
           startCoord: left,
-          extent: horizontalCardWidth + 32,
+          extent: cw + 32,
           label: generationArabicLabel(g),
         ),
       );

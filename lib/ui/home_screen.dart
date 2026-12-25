@@ -17,6 +17,7 @@ import 'widgets/member_editor_sheet.dart';
 import 'widgets/outline_tree_view.dart';
 import 'widgets/results_and_pdf_tab.dart';
 import 'widgets/search_sheet.dart';
+import 'widgets/settings_tab.dart';
 import 'widgets/tree_canvas_view.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -36,8 +37,15 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Start directly on Tree tab if user already has a saved family; otherwise clean Families Hub!
+    // Start directly on Tree/Directory tab if user already has a saved family; otherwise Families Hub!
     _tabIndex = ctrl.hasFamilies ? 1 : 0;
+  }
+
+  void _notify(String message) {
+    if (!mounted || !ctrl.settings.showActionToasts) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> _openCreateFamilySheet() async {
@@ -72,11 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (mergedId != null && mounted) {
       setState(() => _tabIndex = 1);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم ربط العوائل في شجرة موحدة بنجاح!'),
-        ),
-      );
+      _notify('تم ربط العوائل في شجرة موحدة بنجاح.');
     }
   }
 
@@ -96,11 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (mergedId != null && mounted) {
       setState(() => _tabIndex = 1);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم ربط العوائل بالأم الجامعة بنجاح!'),
-        ),
-      );
+      _notify('تم ربط العوائل بالأم الجامعة بنجاح.');
     }
   }
 
@@ -255,28 +255,48 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(
-                'طريقة عرض الشجرة',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.inkMuted(isDark),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('إظهار الرسم الشجري', style: AppTypography.body),
+                subtitle: Text(
+                  ctrl.settings.showVisualTree
+                      ? 'مفعّل'
+                      : 'ملغى — عرض الدليل الهرمي فقط',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                value: ctrl.settings.showVisualTree,
+                onChanged: (v) => ctrl.updateSettings(
+                  ctrl.settings.copyWith(showVisualTree: v),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<TreeViewMode>(
-                  segments: [
-                    for (final vm in TreeViewMode.values)
-                      ButtonSegment(
-                        value: vm,
-                        label: Text(vm.arabicLabel),
-                        icon: Icon(vm.icon, size: 16),
-                      ),
-                  ],
-                  selected: {ctrl.viewMode},
-                  onSelectionChanged: (s) => ctrl.setViewMode(s.first),
+              if (ctrl.settings.showVisualTree) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'طريقة عرض الشجرة',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                  ),
                 ),
-              ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<TreeViewMode>(
+                    segments: [
+                      for (final vm in TreeViewMode.values)
+                        ButtonSegment(
+                          value: vm,
+                          label: Text(vm.arabicLabel),
+                          icon: Icon(vm.icon, size: 16),
+                        ),
+                    ],
+                    selected: {ctrl.rawViewMode},
+                    onSelectionChanged: (s) => ctrl.setViewMode(s.first),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               Text(
                 'نظام تمييز الفروع',
@@ -285,65 +305,29 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<BranchColorMode>(
-                  segments: [
-                    for (final cm in BranchColorMode.values)
-                      ButtonSegment(
-                        value: cm,
-                        label: Text(cm.arabicLabel),
-                        icon: Icon(cm.icon, size: 16),
-                      ),
-                  ],
-                  selected: {ctrl.colorMode},
-                  onSelectionChanged: (s) => ctrl.setColorMode(s.first),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.palette_outlined, size: 16),
-                    label: const Text('تخصيص الفروع'),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _openBranchManager();
-                    },
-                  ),
-                  ActionChip(
-                    avatar: const Icon(Icons.hub_outlined, size: 16),
-                    label: const Text('حاسبة القرابة'),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _openKinshipSheet();
-                    },
-                  ),
-                  FilterChip(
-                    selected: ctrl.showMarriageArcs,
-                    avatar: Icon(
-                      Icons.link_rounded,
-                      size: 16,
-                      color: ctrl.showMarriageArcs ? AppColors.rose : null,
+                  for (final cm in BranchColorMode.values)
+                    ChoiceChip(
+                      selected: ctrl.colorMode == cm,
+                      label: Text(cm.arabicLabel),
+                      onSelected: (_) => ctrl.setColorMode(cm),
                     ),
-                    label: const Text('خطوط التزاوج الداخلي'),
-                    onSelected: (_) => ctrl.toggleMarriageArcs(),
-                  ),
-                  ActionChip(
-                    avatar: Icon(
-                      ctrl.isDarkMode
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
-                      size: 16,
-                    ),
-                    label: Text(
-                      ctrl.isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي',
-                    ),
-                    onPressed: ctrl.toggleDarkMode,
-                  ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    setState(() => _tabIndex = 3);
+                  },
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  label: const Text('فتح جميع إعدادات الظهور والألوان والإشعارات'),
+                ),
               ),
             ],
           ),
@@ -397,9 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (ok == true && mounted) {
       final err = ctrl.importJson(jsonCtrl.text);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err ?? 'تم استيراد العائلة بنجاح!')),
-      );
+      _notify(err ?? 'تم استيراد العائلة بنجاح.');
       if (err == null) {
         setState(() => _tabIndex = 1);
       }
@@ -413,6 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: ctrl,
       builder: (context, _) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final primary = Theme.of(context).colorScheme.primary;
         final hasActive = ctrl.hasActiveFamily;
         final stats = hasActive ? ctrl.intel.computeStatistics() : null;
         final branches = hasActive ? ctrl.intel.branches : const <BranchSummary>[];
@@ -423,6 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final fabTargetName = selectedMember?.name ??
             ctrl.intel.memberById[ctrl.document.rootId]?.name ??
             'الجذر';
+        final showTreeVisual = ctrl.settings.showVisualTree;
 
         return Scaffold(
           appBar: AppBar(
@@ -445,20 +429,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.picture_as_pdf_rounded),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
                 ),
                 IconButton(
-                  tooltip: 'خيارات العرض والفروع',
+                  tooltip: 'خيارات العرض السريعة',
                   onPressed: _openDisplayOptionsSheet,
                   icon: const Icon(Icons.tune_rounded),
                 ),
-              ] else ...[
+              ] else if (_tabIndex != 3) ...[
                 IconButton(
-                  tooltip: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
-                  onPressed: ctrl.toggleDarkMode,
-                  icon: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                  ),
+                  tooltip: 'الإعدادات',
+                  onPressed: () => setState(() => _tabIndex = 3),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
               ],
             ],
@@ -495,10 +477,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   initialMotherName: initialMotherName,
                 ),
                 onImportBackup: _openImportBackupDialog,
+                onQuickBackupAll: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: ctrl.exportAllFamiliesJsonPretty()),
+                  );
+                  ctrl.markBackupCompleted();
+                  _notify('تم حفظ نسخة احتياطية لجميع العوائل في الحافظة.');
+                },
               ),
 
-              // Tab 1: Clean Tree Workspace
-              _buildTreeTab(hasActive, branches, isDark),
+              // Tab 1: Family Tree OR Structured Directory (when visual tree is disabled)
+              _buildTreeTab(hasActive, branches, isDark, primary),
 
               // Tab 2: Results & PDF Print
               ResultsAndPdfTab(
@@ -511,6 +500,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() => _tabIndex = 1);
                 },
                 onImportBackup: _openImportBackupDialog,
+              ),
+
+              // Tab 3: Full Settings (Display, Colors, Notifications, About)
+              SettingsTab(
+                controller: ctrl,
+                onOpenBranchManager: _openBranchManager,
+                onNotify: _notify,
               ),
             ],
           ),
@@ -540,25 +536,38 @@ class _HomeScreenState extends State<HomeScreen> {
                 NavigationDestination(
                   icon: Badge(
                     isLabelVisible: ctrl.hasSmartLinkSuggestions,
-                    backgroundColor: AppColors.brand(isDark),
+                    backgroundColor: primary,
                     child: const Icon(Icons.family_restroom_outlined),
                   ),
                   selectedIcon: Badge(
                     isLabelVisible: ctrl.hasSmartLinkSuggestions,
-                    backgroundColor: AppColors.brand(isDark),
+                    backgroundColor: primary,
                     child: const Icon(Icons.family_restroom_rounded),
                   ),
                   label: 'العوائل',
                 ),
-                const NavigationDestination(
-                  icon: Icon(Icons.account_tree_outlined),
-                  selectedIcon: Icon(Icons.account_tree_rounded),
-                  label: 'الشجرة',
+                NavigationDestination(
+                  icon: Icon(
+                    showTreeVisual
+                        ? Icons.account_tree_outlined
+                        : Icons.format_list_bulleted_rounded,
+                  ),
+                  selectedIcon: Icon(
+                    showTreeVisual
+                        ? Icons.account_tree_rounded
+                        : Icons.format_list_bulleted_rounded,
+                  ),
+                  label: showTreeVisual ? 'الشجرة' : 'الأفراد',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.picture_as_pdf_outlined),
                   selectedIcon: Icon(Icons.picture_as_pdf_rounded),
                   label: 'النتائج و PDF',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings_rounded),
+                  label: 'الإعدادات',
                 ),
               ],
             ),
@@ -576,8 +585,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_tabIndex == 2) {
       return const Text('النتائج وطباعة PDF');
     }
+    if (_tabIndex == 3) {
+      return const Text('الإعدادات');
+    }
     if (!ctrl.hasActiveFamily) {
-      return const Text('الشجرة');
+      return Text(ctrl.settings.showVisualTree ? 'الشجرة' : 'الأفراد');
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,6 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
     bool hasActive,
     List<BranchSummary> branches,
     bool isDark,
+    Color primary,
   ) {
     if (!hasActive) {
       return Center(
@@ -641,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'أنشئ عائلة جديدة لتبدأ برسم شجرتها وتوسيع فروعها.',
+                  'أنشئ عائلة جديدة لتبدأ ببناء سجلها وتوسيع فروعها.',
                   textAlign: TextAlign.center,
                   style: AppTypography.bodyRegular.copyWith(
                     color: AppColors.inkMuted(isDark),
@@ -660,9 +673,12 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    final useOutlineOnly = !ctrl.settings.showVisualTree ||
+        ctrl.viewMode == TreeViewMode.outlineList;
+
     return Column(
       children: [
-        if (branches.length >= 2)
+        if (ctrl.settings.showBranchFilterBar && branches.length >= 2)
           Container(
             height: AppSizes.stripHeight,
             decoration: BoxDecoration(
@@ -683,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 _CleanBranchChip(
                   label: 'الكل',
-                  color: AppColors.brand(isDark),
+                  color: primary,
                   selected: ctrl.focusedBranchAnchorId == null,
                   onTap: ctrl.clearBranchFocus,
                 ),
@@ -691,7 +707,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 for (final b in branches) ...[
                   _CleanBranchChip(
                     label: '${b.title} (${b.memberCount})',
-                    color: b.color,
+                    color: ctrl.colorMode == BranchColorMode.monochrome
+                        ? primary
+                        : b.color,
                     selected: ctrl.focusedBranchAnchorId == b.anchorId,
                     onTap: () => ctrl.focusBranch(b.anchorId),
                   ),
@@ -701,7 +719,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         Expanded(
-          child: ctrl.viewMode == TreeViewMode.outlineList
+          child: useOutlineOnly
               ? OutlineTreeView(
                   controller: ctrl,
                   onOpenMemberDetails: _openMemberDetails,

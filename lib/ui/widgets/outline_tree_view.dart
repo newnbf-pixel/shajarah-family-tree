@@ -4,7 +4,8 @@ import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
 import '../../theme/app_theme.dart';
 
-/// Scalable hierarchical directory view adhering to the strict 8pt design system.
+/// Clean, structured hierarchical directory view — serves both as the Outline mode
+/// AND as the primary clutter-free Family Directory when Visual Tree is disabled in Settings.
 class OutlineTreeView extends StatelessWidget {
   const OutlineTreeView({
     super.key,
@@ -23,6 +24,8 @@ class OutlineTreeView extends StatelessWidget {
     final flatItems = <_OutlineEntry>[];
     final visited = <String>{};
     final focusedIds = controller.focusedBranchMemberIds;
+    final settings = controller.settings;
+    final scale = settings.displayDensity.scaleFactor;
 
     void walk(String id, int depth) {
       if (!visited.add(id)) return;
@@ -44,6 +47,7 @@ class OutlineTreeView extends StatelessWidget {
     walk(rootId, 0);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final monoColor = controller.activeAccentColor(isDark);
 
     return ListView.separated(
       padding: AppSpacing.pageWithFab,
@@ -55,11 +59,12 @@ class OutlineTreeView extends StatelessWidget {
           item.member.id,
           controller.colorMode,
           isDark: isDark,
+          monochromeColor: monoColor,
         );
         final hasChildren = item.meta.directChildrenCount > 0;
         final isCollapsed = controller.collapsedNodeIds.contains(item.member.id);
         final isSelected = controller.selectedMemberId == item.member.id;
-        final indent = (item.depth * 16.0).clamp(0.0, 112.0);
+        final indent = (item.depth * 16.0).clamp(0.0, 96.0);
 
         return Padding(
           padding: EdgeInsetsDirectional.only(start: indent),
@@ -86,7 +91,7 @@ class OutlineTreeView extends StatelessWidget {
                 child: IntrinsicHeight(
                   child: Row(
                     children: [
-                      Container(width: 4, color: color),
+                      Container(width: 3.5, color: color),
                       if (hasChildren)
                         IconButton(
                           onPressed: () =>
@@ -104,35 +109,38 @@ class OutlineTreeView extends StatelessWidget {
                         const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.md,
+                          padding: EdgeInsets.symmetric(
+                            vertical: (12 * scale).clamp(8.0, 16.0),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: color.withValues(alpha: 0.12),
-                                      borderRadius: AppRadius.smAll,
-                                    ),
-                                    child: Text(
-                                      item.meta.lineageCode,
-                                      style: AppTypography.micro.copyWith(
-                                        color: color,
+                                  if (settings.showLineageCodes) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: color.withValues(alpha: 0.10),
+                                        borderRadius: AppRadius.smAll,
+                                      ),
+                                      child: Text(
+                                        item.meta.lineageCode,
+                                        style: AppTypography.micro.copyWith(
+                                          color: color,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
+                                    const SizedBox(width: AppSpacing.sm),
+                                  ],
                                   Expanded(
                                     child: Text(
                                       item.member.displayNameWithTitle,
                                       style: AppTypography.body.copyWith(
+                                        fontSize: (14 * scale).clamp(12.5, 17.0),
                                         color: AppColors.ink(isDark),
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -152,7 +160,8 @@ class OutlineTreeView extends StatelessWidget {
                                       fontWeight: FontWeight.w400,
                                     ),
                                   ),
-                                  if ((item.meta.parentHasMultipleSpouses ||
+                                  if (settings.showMotherAndSpouseInfo &&
+                                      (item.meta.parentHasMultipleSpouses ||
                                           item.meta.isMaternalHalfBranch ||
                                           item.meta.motherLinkedFamilyName !=
                                               null) &&
@@ -164,7 +173,17 @@ class OutlineTreeView extends StatelessWidget {
                                             AppColors.rose,
                                       ),
                                     ),
-                                  if (item.member.lifespanText.isNotEmpty)
+                                  if (settings.showMotherAndSpouseInfo &&
+                                      item.member.spouses.isNotEmpty)
+                                    Text(
+                                      '· ${item.member.gender == Gender.female ? 'الزوج' : 'الزوجة'}: ${item.member.spouses.map((s) => s.name).join('، ')}',
+                                      style: AppTypography.caption.copyWith(
+                                        color: AppColors.rose,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  if (settings.showLifespanYears &&
+                                      item.member.lifespanText.isNotEmpty)
                                     Text(
                                       item.member.lifespanText,
                                       style: AppTypography.caption.copyWith(

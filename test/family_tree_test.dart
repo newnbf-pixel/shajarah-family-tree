@@ -628,14 +628,66 @@ void main() {
     });
   });
 
-  testWidgets('ShajarahApp launches cleanly with empty state and zero preloaded data', (tester) async {
+  group('Settings, Hide-Tree Mode, Colors & Notifications (v1.7.0)', () {
+    test('AppSettings serializes cleanly, disables visual tree completely when turned off, and filters notifications', () {
+      final ctrl = FamilyTreeController();
+      // Create two families with matching root name to trigger a root match notification
+      ctrl.createFamily(familyName: 'عائلة 1', rootName: 'عبدالله');
+      ctrl.createFamily(familyName: 'عائلة 2', rootName: 'عبدالله');
+      expect(ctrl.hasSmartLinkSuggestions, isTrue);
+
+      // Disable root match notifications -> smart link suggestion badge disappears
+      ctrl.updateSettings(
+        ctrl.settings.copyWith(
+          showVisualTree: false,
+          accentPreset: AppAccentPreset.navy,
+          colorMode: BranchColorMode.monochrome,
+          displayDensity: DisplayDensity.spacious,
+          notifyRootMatches: false,
+        ),
+      );
+      expect(ctrl.viewMode, TreeViewMode.outlineList);
+      expect(ctrl.hasSmartLinkSuggestions, isFalse);
+      expect(
+        ctrl.intel.resolveNodeColor(
+          ctrl.document.rootId,
+          BranchColorMode.monochrome,
+          isDark: false,
+          monochromeColor: ctrl.activeAccentColor(false),
+        ),
+        AppAccentPreset.navy.lightPrimary,
+      );
+
+      // Verify JSON round-trip preserves all settings fields
+      final roundTrip = AppSettings.fromJson(ctrl.settings.toJson());
+      expect(roundTrip.showVisualTree, isFalse);
+      expect(roundTrip.accentPreset, AppAccentPreset.navy);
+      expect(roundTrip.colorMode, BranchColorMode.monochrome);
+      expect(roundTrip.displayDensity, DisplayDensity.spacious);
+      expect(roundTrip.notifyRootMatches, isFalse);
+
+      // Reset restores defaults cleanly
+      ctrl.resetSettings();
+      expect(ctrl.settings.showVisualTree, isTrue);
+      expect(ctrl.settings.accentPreset, AppAccentPreset.forest);
+      expect(ctrl.settings.notifyRootMatches, isTrue);
+    });
+  });
+
+  testWidgets('ShajarahApp launches cleanly and opens the full Settings screen', (tester) async {
     final controller = FamilyTreeController();
     await tester.pumpWidget(ShajarahApp(controller: controller));
     await tester.pumpAndSettle();
 
     expect(find.text('ابدأ ببناء شجرة عائلتك'), findsOneWidget);
     expect(find.text('إنشاء عائلة جديدة'), findsOneWidget);
-    // Verify NO preloaded demo family appears
     expect(find.text('شجرة آل المنصور'), findsNothing);
+
+    // Navigate to the new Settings tab via bottom NavigationBar
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('التحكم بالظهور والعرض'), findsOneWidget);
+    expect(find.text('إظهار الرسم الشجري التفاعلي'), findsOneWidget);
   });
 }

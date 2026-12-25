@@ -207,10 +207,10 @@ class AppTheme {
   static const Color lightBg = AppColors.lightBg;
   static const Color darkBg = AppColors.darkBg;
 
-  static ThemeData light() {
+  static ThemeData light({Color primaryColor = AppColors.primary}) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primary,
+      seedColor: primaryColor,
+      primary: primaryColor,
       secondary: AppColors.brass,
       surface: AppColors.lightSurface,
       brightness: Brightness.light,
@@ -264,7 +264,7 @@ class AppTheme {
         backgroundColor: AppColors.lightSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.10),
+        indicatorColor: primaryColor.withValues(alpha: 0.10),
         indicatorShape: const RoundedRectangleBorder(
           borderRadius: AppRadius.mdAll,
         ),
@@ -272,7 +272,7 @@ class AppTheme {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
-            color: selected ? AppColors.primary : AppColors.lightInkMuted,
+            color: selected ? primaryColor : AppColors.lightInkMuted,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -281,22 +281,22 @@ class AppTheme {
             fontFamily: 'Tajawal',
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.primary : AppColors.lightInkMuted,
+            color: selected ? primaryColor : AppColors.lightInkMuted,
           );
         }),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
+      inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightSubtle,
         isDense: true,
-        border: OutlineInputBorder(
+        border: const OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
             color: AppColors.lightBorder,
             width: AppSizes.strokeHairline,
           ),
         ),
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: const OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
             color: AppColors.lightBorder,
@@ -306,12 +306,13 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
-            color: AppColors.primary,
+            color: primaryColor,
             width: AppSizes.strokeActive,
           ),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        labelStyle: TextStyle(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        labelStyle: const TextStyle(
           fontFamily: 'Tajawal',
           fontSize: 14,
           color: AppColors.lightInkMuted,
@@ -319,7 +320,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: primaryColor,
           foregroundColor: Colors.white,
           minimumSize: const Size(0, AppSizes.buttonHeight),
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -343,7 +344,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: primaryColor,
           minimumSize: const Size(0, AppSizes.compactButtonHeight),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
@@ -366,7 +367,7 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.lightSubtle,
-        selectedColor: AppColors.primary.withValues(alpha: 0.12),
+        selectedColor: primaryColor.withValues(alpha: 0.12),
         side: const BorderSide(
           color: AppColors.lightBorder,
           width: AppSizes.strokeHairline,
@@ -375,11 +376,11 @@ class AppTheme {
         labelStyle: AppTypography.caption.copyWith(color: AppColors.lightInk),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
       ),
       dialogTheme: const DialogThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -392,10 +393,10 @@ class AppTheme {
     );
   }
 
-  static ThemeData dark() {
+  static ThemeData dark({Color primaryColor = AppColors.primaryDarkMode}) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primaryDarkMode,
-      primary: AppColors.primaryDarkMode,
+      seedColor: primaryColor,
+      primary: primaryColor,
       secondary: AppColors.brass,
       surface: AppColors.darkSurface,
       brightness: Brightness.dark,
@@ -449,7 +450,7 @@ class AppTheme {
         backgroundColor: AppColors.darkSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: AppColors.primaryDarkMode.withValues(alpha: 0.14),
+        indicatorColor: primaryColor.withValues(alpha: 0.14),
         indicatorShape: const RoundedRectangleBorder(
           borderRadius: AppRadius.mdAll,
         ),
@@ -457,7 +458,7 @@ class AppTheme {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
-            color: selected ? AppColors.primaryDarkMode : AppColors.darkInkMuted,
+            color: selected ? primaryColor : AppColors.darkInkMuted,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -466,22 +467,22 @@ class AppTheme {
             fontFamily: 'Tajawal',
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.primaryDarkMode : AppColors.darkInkMuted,
+            color: selected ? primaryColor : AppColors.darkInkMuted,
           );
         }),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
+      inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSubtle,
         isDense: true,
-        border: OutlineInputBorder(
+        border: const OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
             color: AppColors.darkBorder,
             width: AppSizes.strokeHairline,
           ),
         ),
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: const OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
             color: AppColors.darkBorder,
@@ -491,12 +492,13 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(
-            color: AppColors.primaryDarkMode,
+            color: primaryColor,
             width: AppSizes.strokeActive,
           ),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        labelStyle: TextStyle(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        labelStyle: const TextStyle(
           fontFamily: 'Tajawal',
           fontSize: 14,
           color: AppColors.darkInkMuted,
@@ -504,7 +506,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryDarkMode,
+          backgroundColor: primaryColor,
           foregroundColor: AppColors.darkBg,
           minimumSize: const Size(0, AppSizes.buttonHeight),
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -528,7 +530,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primaryDarkMode,
+          foregroundColor: primaryColor,
           minimumSize: const Size(0, AppSizes.compactButtonHeight),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
@@ -551,7 +553,7 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.darkSubtle,
-        selectedColor: AppColors.primaryDarkMode.withValues(alpha: 0.16),
+        selectedColor: primaryColor.withValues(alpha: 0.16),
         side: const BorderSide(
           color: AppColors.darkBorder,
           width: AppSizes.strokeHairline,
@@ -560,11 +562,11 @@ class AppTheme {
         labelStyle: AppTypography.caption.copyWith(color: AppColors.darkInk),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primaryDarkMode,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primaryColor,
         foregroundColor: AppColors.darkBg,
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
       ),
       dialogTheme: const DialogThemeData(
         backgroundColor: AppColors.darkSurface,

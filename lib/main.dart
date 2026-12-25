@@ -21,15 +21,16 @@ class ShajarahApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final preset = controller.settings.accentPreset;
         return MaterialApp(
           title: 'شجرة النسب',
           debugShowCheckedModeBanner: false,
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: controller.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          theme: AppTheme.light(primaryColor: preset.lightPrimary),
+          darkTheme: AppTheme.dark(primaryColor: preset.darkPrimary),
+          themeMode: controller.settings.themePreference.themeMode,
           home: HomeScreen(controller: controller),
         );
       },

@@ -15,6 +15,7 @@ class FamiliesHubTab extends StatelessWidget {
     required this.onLinkFamilies,
     required this.onLinkByMother,
     required this.onImportBackup,
+    this.onQuickBackupAll,
   });
 
   final FamilyTreeController controller;
@@ -31,11 +32,14 @@ class FamiliesHubTab extends StatelessWidget {
     String? initialMotherName,
   }) onLinkByMother;
   final VoidCallback onImportBackup;
+  final VoidCallback? onQuickBackupAll;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final families = controller.families;
+    final settings = controller.settings;
 
     if (families.isEmpty) {
       return Center(
@@ -62,7 +66,7 @@ class FamiliesHubTab extends StatelessWidget {
                     child: Icon(
                       Icons.account_tree_outlined,
                       size: 30,
-                      color: AppColors.brand(isDark),
+                      color: primary,
                     ),
                   ),
                 ),
@@ -101,9 +105,13 @@ class FamiliesHubTab extends StatelessWidget {
       );
     }
 
-    final rootMatches = controller.rootMatchGroups;
-    final motherMatches = controller.sharedMotherMatchGroups;
-    final crossMatches = controller.crossFamilyMatches;
+    final rootMatches =
+        settings.notifyRootMatches ? controller.rootMatchGroups : const [];
+    final motherMatches = settings.notifyMotherMatches
+        ? controller.sharedMotherMatchGroups
+        : const [];
+    final crossMatches =
+        settings.notifyCrossMatches ? controller.crossFamilyMatches : const [];
 
     return ListView(
       padding: AppSpacing.pageWithFab,
@@ -137,7 +145,7 @@ class FamiliesHubTab extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => onLinkByMother(),
-              icon: Icon(
+              icon: const Icon(
                 Icons.diversity_3_outlined,
                 size: 18,
                 color: AppColors.rose,
@@ -147,7 +155,20 @@ class FamiliesHubTab extends StatelessWidget {
           ),
         ],
 
-        // Structured architectural suggestion notices (no gradients, no sparkles)
+        // Optional backup reminder when enabled in Notifications settings
+        if (controller.shouldShowBackupReminder && onQuickBackupAll != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          _NoticeCard(
+            accentColor: AppColors.brass,
+            title: 'تذكير النسخ الاحتياطي',
+            body:
+                'أجريت تعديلات جديدة على العوائل. يُنصح بحفظ نسخة احتياطية للاحتفاظ ببياناتك بأمان.',
+            actionLabel: 'نسخ احتياطي الآن',
+            onAction: onQuickBackupAll!,
+          ),
+        ],
+
+        // Structured architectural suggestion notices (controlled by Notifications settings)
         for (final mGroup in motherMatches) ...[
           const SizedBox(height: AppSpacing.lg),
           _NoticeCard(
@@ -166,7 +187,7 @@ class FamiliesHubTab extends StatelessWidget {
         for (final group in rootMatches) ...[
           const SizedBox(height: AppSpacing.md),
           _NoticeCard(
-            accentColor: AppColors.brand(isDark),
+            accentColor: primary,
             title: 'تشابه في الجذر: ${group.displayRootName}',
             body:
                 'تتطابق ${group.familyIds.length} عوائل (${group.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في اسم الجذر.',
@@ -372,7 +393,7 @@ class _FamilyCard extends StatelessWidget {
     final intel = BranchIntelligence(document: family);
     final stats = intel.computeStatistics();
     final rootName = family.rootMember?.displayNameWithTitle ?? '-';
-    final brand = AppColors.brand(isDark);
+    final brand = Theme.of(context).colorScheme.primary;
 
     return Material(
       color: AppColors.surface(isDark),

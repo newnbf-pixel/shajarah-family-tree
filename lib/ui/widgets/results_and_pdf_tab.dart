@@ -27,7 +27,7 @@ class ResultsAndPdfTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final brand = AppColors.brand(isDark);
+    final brand = Theme.of(context).colorScheme.primary;
 
     if (!controller.hasActiveFamily) {
       return Center(
@@ -430,12 +430,16 @@ class ResultsAndPdfTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface(isDark),
+        Material(
+          color: AppColors.surface(isDark),
+          shape: RoundedRectangleBorder(
             borderRadius: AppRadius.mdAll,
-            border: Border.all(color: AppColors.border(isDark)),
+            side: BorderSide(
+              color: AppColors.border(isDark),
+              width: AppSizes.strokeHairline,
+            ),
           ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               ListTile(
@@ -454,7 +458,8 @@ class ResultsAndPdfTab extends StatelessWidget {
                   await Clipboard.setData(
                     ClipboardData(text: controller.exportJsonPretty()),
                   );
-                  if (context.mounted) {
+                  controller.markBackupCompleted();
+                  if (context.mounted && controller.settings.showActionToasts) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('تم نسخ النسخة الاحتياطية للحافظة بنجاح.'),
@@ -542,7 +547,7 @@ class _PdfStyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final brand = AppColors.brand(isDark);
+    final brand = Theme.of(context).colorScheme.primary;
 
     return Material(
       color: selected

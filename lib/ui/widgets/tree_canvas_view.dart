@@ -216,6 +216,8 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
       isDark: isDark,
       isHorizontal: isHorizontal,
       highlightedEdgeNodeIds: highlightedIds,
+      scaleFactor: ctrl.settings.displayDensity.scaleFactor,
+      monochromeColor: ctrl.activeAccentColor(isDark),
     );
     _lastLayout = layout;
 
@@ -377,6 +379,7 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
       pos.memberId,
       ctrl.colorMode,
       isDark: isDark,
+      monochromeColor: ctrl.activeAccentColor(isDark),
     );
     final isSelected = ctrl.selectedMemberId == pos.memberId;
     final isHighlighted = highlightedIds.contains(pos.memberId);
@@ -397,6 +400,7 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
         isDimmed: isDimmed,
         isCollapsed: pos.isCollapsed,
         isHorizontal: isHorizontal,
+        settings: ctrl.settings,
         onTap: () {
           ctrl.selectMember(pos.memberId);
           widget.onOpenMemberDetails(pos.memberId);
@@ -408,8 +412,8 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
   }
 }
 
-/// Clean architectural pedigree painter using crisp rounded-corner orthogonal elbows
-/// plus graceful dashed rose arcs for intra-family marriages.
+/// Clean architectural pedigree painter using crisp hairline orthogonal elbows
+/// on a serene, dot-free canvas.
 class _CleanTreePainter extends CustomPainter {
   const _CleanTreePainter({
     required this.layout,
@@ -427,19 +431,6 @@ class _CleanTreePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Soft minimal dot grid
-    final dotPaint = Paint()
-      ..color = (isDark ? Colors.white : const Color(0xFF94A3B8))
-          .withValues(alpha: isDark ? 0.08 : 0.20)
-      ..strokeCap = StrokeCap.round;
-
-    const spacing = 32.0;
-    for (double x = spacing; x < size.width; x += spacing) {
-      for (double y = spacing; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
-      }
-    }
-
     if (showGenerationBands) {
       for (final band in layout.generationBands) {
         final bandPaint = Paint()
@@ -650,31 +641,20 @@ class _CleanTreePainter extends CustomPainter {
       }
     }
 
-    final baseStroke = (2.6 - (edge.generation - 2) * 0.25).clamp(1.6, 2.6);
-
-    if (highlighted) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFF8C6A32).withValues(alpha: 0.28)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = baseStroke + 4.5
-          ..strokeCap = StrokeCap.round,
-      );
-    }
+    const baseStroke = 1.5;
 
     final paint = Paint()
       ..color = highlighted
-          ? const Color(0xFF8C6A32)
+          ? AppColors.brass
           : edge.color.withValues(
-              alpha: isDimmed ? 0.14 : (isDark ? 0.80 : 0.72),
+              alpha: isDimmed ? 0.14 : (isDark ? 0.65 : 0.55),
             )
       ..style = PaintingStyle.stroke
-      ..strokeWidth = highlighted ? baseStroke + 1.0 : baseStroke
+      ..strokeWidth = highlighted ? 2.4 : baseStroke
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(path, paint);
-    canvas.drawCircle(edge.end, 2.8, Paint()..color = paint.color);
+    canvas.drawCircle(edge.end, 2.2, Paint()..color = paint.color);
   }
 
   @override

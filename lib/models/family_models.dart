@@ -18,7 +18,8 @@ enum Gender {
 enum BranchColorMode {
   byBranch,
   byGeneration,
-  byGender;
+  byGender,
+  monochrome;
 
   String get arabicLabel {
     switch (this) {
@@ -28,18 +29,300 @@ enum BranchColorMode {
         return 'حسب الأجيال';
       case BranchColorMode.byGender:
         return 'حسب النوع';
+      case BranchColorMode.monochrome:
+        return 'لون موحّد';
     }
   }
 
   IconData get icon {
     switch (this) {
       case BranchColorMode.byBranch:
-        return Icons.account_tree_rounded;
+        return Icons.account_tree_outlined;
       case BranchColorMode.byGeneration:
-        return Icons.layers_rounded;
+        return Icons.layers_outlined;
       case BranchColorMode.byGender:
-        return Icons.people_alt_rounded;
+        return Icons.people_outline_rounded;
+      case BranchColorMode.monochrome:
+        return Icons.contrast_rounded;
     }
+  }
+
+  static BranchColorMode fromString(String? value) {
+    for (final v in values) {
+      if (v.name == value) return v;
+    }
+    return BranchColorMode.byBranch;
+  }
+}
+
+/// App light/dark/system theme preference.
+enum AppThemePreference {
+  system,
+  light,
+  dark;
+
+  String get arabicLabel {
+    switch (this) {
+      case AppThemePreference.system:
+        return 'حسب النظام';
+      case AppThemePreference.light:
+        return 'نهاري';
+      case AppThemePreference.dark:
+        return 'ليلي';
+    }
+  }
+
+  ThemeMode get themeMode {
+    switch (this) {
+      case AppThemePreference.system:
+        return ThemeMode.system;
+      case AppThemePreference.light:
+        return ThemeMode.light;
+      case AppThemePreference.dark:
+        return ThemeMode.dark;
+    }
+  }
+
+  static AppThemePreference fromString(String? value) {
+    for (final v in values) {
+      if (v.name == value) return v;
+    }
+    return AppThemePreference.light;
+  }
+}
+
+/// Curated architectural accent color palettes selectable by the user in Settings.
+enum AppAccentPreset {
+  forest,
+  navy,
+  cedar,
+  slate,
+  burgundy,
+  olive;
+
+  String get arabicLabel {
+    switch (this) {
+      case AppAccentPreset.forest:
+        return 'أخضر تراثي';
+      case AppAccentPreset.navy:
+        return 'أزرق كحلي';
+      case AppAccentPreset.cedar:
+        return 'بني خشبي';
+      case AppAccentPreset.slate:
+        return 'رمادي معماري';
+      case AppAccentPreset.burgundy:
+        return 'عنابي هادئ';
+      case AppAccentPreset.olive:
+        return 'زيتوني طبيعي';
+    }
+  }
+
+  Color get lightPrimary {
+    switch (this) {
+      case AppAccentPreset.forest:
+        return const Color(0xFF1B4332);
+      case AppAccentPreset.navy:
+        return const Color(0xFF1E3A5F);
+      case AppAccentPreset.cedar:
+        return const Color(0xFF5C3D2E);
+      case AppAccentPreset.slate:
+        return const Color(0xFF2D3748);
+      case AppAccentPreset.burgundy:
+        return const Color(0xFF6B2D3E);
+      case AppAccentPreset.olive:
+        return const Color(0xFF3F5E38);
+    }
+  }
+
+  Color get darkPrimary {
+    switch (this) {
+      case AppAccentPreset.forest:
+        return const Color(0xFF52B788);
+      case AppAccentPreset.navy:
+        return const Color(0xFF63B3ED);
+      case AppAccentPreset.cedar:
+        return const Color(0xFFD4A373);
+      case AppAccentPreset.slate:
+        return const Color(0xFFA0AEC0);
+      case AppAccentPreset.burgundy:
+        return const Color(0xFFD67D92);
+      case AppAccentPreset.olive:
+        return const Color(0xFF8AB17D);
+    }
+  }
+
+  static AppAccentPreset fromString(String? value) {
+    for (final v in values) {
+      if (v.name == value) return v;
+    }
+    return AppAccentPreset.forest;
+  }
+}
+
+/// Visual card/text sizing preference for tree & directory views.
+enum DisplayDensity {
+  compact,
+  balanced,
+  spacious;
+
+  String get arabicLabel {
+    switch (this) {
+      case DisplayDensity.compact:
+        return 'صغير';
+      case DisplayDensity.balanced:
+        return 'متوسط';
+      case DisplayDensity.spacious:
+        return 'كبير';
+    }
+  }
+
+  double get scaleFactor {
+    switch (this) {
+      case DisplayDensity.compact:
+        return 0.88;
+      case DisplayDensity.balanced:
+        return 1.0;
+      case DisplayDensity.spacious:
+        return 1.14;
+    }
+  }
+
+  static DisplayDensity fromString(String? value) {
+    for (final v in values) {
+      if (v.name == value) return v;
+    }
+    return DisplayDensity.balanced;
+  }
+}
+
+/// Full user-configurable application settings covering Display, Colors, Notifications, and PDF defaults.
+class AppSettings {
+  const AppSettings({
+    this.showVisualTree = true,
+    this.displayDensity = DisplayDensity.balanced,
+    this.showLineageCodes = true,
+    this.showMotherAndSpouseInfo = true,
+    this.showMarriageArcs = true,
+    this.showBranchFilterBar = true,
+    this.showLifespanYears = true,
+    this.includePdfVisualTree = true,
+    this.themePreference = AppThemePreference.light,
+    this.accentPreset = AppAccentPreset.forest,
+    this.colorMode = BranchColorMode.byBranch,
+    this.notifyRootMatches = true,
+    this.notifyMotherMatches = true,
+    this.notifyCrossMatches = true,
+    this.notifyBackupReminder = true,
+    this.showActionToasts = true,
+    this.hapticFeedback = true,
+  });
+
+  // Display controls
+  final bool showVisualTree;
+  final DisplayDensity displayDensity;
+  final bool showLineageCodes;
+  final bool showMotherAndSpouseInfo;
+  final bool showMarriageArcs;
+  final bool showBranchFilterBar;
+  final bool showLifespanYears;
+  final bool includePdfVisualTree;
+
+  // Color & Theme controls
+  final AppThemePreference themePreference;
+  final AppAccentPreset accentPreset;
+  final BranchColorMode colorMode;
+
+  // Notification & Feedback controls
+  final bool notifyRootMatches;
+  final bool notifyMotherMatches;
+  final bool notifyCrossMatches;
+  final bool notifyBackupReminder;
+  final bool showActionToasts;
+  final bool hapticFeedback;
+
+  AppSettings copyWith({
+    bool? showVisualTree,
+    DisplayDensity? displayDensity,
+    bool? showLineageCodes,
+    bool? showMotherAndSpouseInfo,
+    bool? showMarriageArcs,
+    bool? showBranchFilterBar,
+    bool? showLifespanYears,
+    bool? includePdfVisualTree,
+    AppThemePreference? themePreference,
+    AppAccentPreset? accentPreset,
+    BranchColorMode? colorMode,
+    bool? notifyRootMatches,
+    bool? notifyMotherMatches,
+    bool? notifyCrossMatches,
+    bool? notifyBackupReminder,
+    bool? showActionToasts,
+    bool? hapticFeedback,
+  }) {
+    return AppSettings(
+      showVisualTree: showVisualTree ?? this.showVisualTree,
+      displayDensity: displayDensity ?? this.displayDensity,
+      showLineageCodes: showLineageCodes ?? this.showLineageCodes,
+      showMotherAndSpouseInfo:
+          showMotherAndSpouseInfo ?? this.showMotherAndSpouseInfo,
+      showMarriageArcs: showMarriageArcs ?? this.showMarriageArcs,
+      showBranchFilterBar: showBranchFilterBar ?? this.showBranchFilterBar,
+      showLifespanYears: showLifespanYears ?? this.showLifespanYears,
+      includePdfVisualTree: includePdfVisualTree ?? this.includePdfVisualTree,
+      themePreference: themePreference ?? this.themePreference,
+      accentPreset: accentPreset ?? this.accentPreset,
+      colorMode: colorMode ?? this.colorMode,
+      notifyRootMatches: notifyRootMatches ?? this.notifyRootMatches,
+      notifyMotherMatches: notifyMotherMatches ?? this.notifyMotherMatches,
+      notifyCrossMatches: notifyCrossMatches ?? this.notifyCrossMatches,
+      notifyBackupReminder: notifyBackupReminder ?? this.notifyBackupReminder,
+      showActionToasts: showActionToasts ?? this.showActionToasts,
+      hapticFeedback: hapticFeedback ?? this.hapticFeedback,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'showVisualTree': showVisualTree,
+        'displayDensity': displayDensity.name,
+        'showLineageCodes': showLineageCodes,
+        'showMotherAndSpouseInfo': showMotherAndSpouseInfo,
+        'showMarriageArcs': showMarriageArcs,
+        'showBranchFilterBar': showBranchFilterBar,
+        'showLifespanYears': showLifespanYears,
+        'includePdfVisualTree': includePdfVisualTree,
+        'themePreference': themePreference.name,
+        'accentPreset': accentPreset.name,
+        'colorMode': colorMode.name,
+        'notifyRootMatches': notifyRootMatches,
+        'notifyMotherMatches': notifyMotherMatches,
+        'notifyCrossMatches': notifyCrossMatches,
+        'notifyBackupReminder': notifyBackupReminder,
+        'showActionToasts': showActionToasts,
+        'hapticFeedback': hapticFeedback,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    return AppSettings(
+      showVisualTree: json['showVisualTree'] != false,
+      displayDensity:
+          DisplayDensity.fromString(json['displayDensity']?.toString()),
+      showLineageCodes: json['showLineageCodes'] != false,
+      showMotherAndSpouseInfo: json['showMotherAndSpouseInfo'] != false,
+      showMarriageArcs: json['showMarriageArcs'] != false,
+      showBranchFilterBar: json['showBranchFilterBar'] != false,
+      showLifespanYears: json['showLifespanYears'] != false,
+      includePdfVisualTree: json['includePdfVisualTree'] != false,
+      themePreference:
+          AppThemePreference.fromString(json['themePreference']?.toString()),
+      accentPreset: AppAccentPreset.fromString(json['accentPreset']?.toString()),
+      colorMode: BranchColorMode.fromString(json['colorMode']?.toString()),
+      notifyRootMatches: json['notifyRootMatches'] != false,
+      notifyMotherMatches: json['notifyMotherMatches'] != false,
+      notifyCrossMatches: json['notifyCrossMatches'] != false,
+      notifyBackupReminder: json['notifyBackupReminder'] != false,
+      showActionToasts: json['showActionToasts'] != false,
+      hapticFeedback: json['hapticFeedback'] != false,
+    );
   }
 }
 

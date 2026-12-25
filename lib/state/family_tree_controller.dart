@@ -12,6 +12,8 @@ class FamilyTreeController extends ChangeNotifier {
   static const String _workspaceStorageKey = 'shajarah_workspace_v2';
   static const String _darkModeKey = 'shajarah_dark_mode_v2';
   static const String _pdfTreeStyleKey = 'shajarah_pdf_tree_style_v1';
+  static const String _settingsStorageKey = 'shajarah_app_settings_v1';
+  static const String _lastBackupKey = 'shajarah_last_backup_iso_v1';
 
   static const FamilyTreeDocument _emptyDoc = FamilyTreeDocument(
     id: '_empty',
@@ -27,12 +29,12 @@ class FamilyTreeController extends ChangeNotifier {
   List<SharedMotherMatchGroup> _sharedMotherMatchGroups = const [];
   List<MemberRootLinkSuggestion> _crossFamilyMatches = const [];
 
-  BranchColorMode _colorMode = BranchColorMode.byBranch;
+  AppSettings _settings = const AppSettings();
   TreeViewMode _viewMode = TreeViewMode.verticalTree;
   PdfTreeStyle _pdfTreeStyle = PdfTreeStyle.rectangular;
-  bool _isDarkMode = false;
-  bool _showMarriageArcs = true;
   bool _isInitialized = false;
+  DateTime? _lastBackupAt;
+  bool _hasChangesSinceBackup = false;
 
   final Set<String> _collapsedNodeIds = {};
   String? _selectedMemberId;
@@ -63,17 +65,33 @@ class FamilyTreeController extends ChangeNotifier {
   List<SharedMotherMatchGroup> get sharedMotherMatchGroups =>
       _sharedMotherMatchGroups;
   List<MemberRootLinkSuggestion> get crossFamilyMatches => _crossFamilyMatches;
-  bool get hasSmartLinkSuggestions =>
-      _rootMatchGroups.isNotEmpty ||
-      _sharedMotherMatchGroups.isNotEmpty ||
-      _crossFamilyMatches.isNotEmpty;
 
-  BranchColorMode get colorMode => _colorMode;
-  TreeViewMode get viewMode => _viewMode;
+  /// Active smart notifications respecting user's Notification settings.
+  bool get hasSmartLinkSuggestions =>
+      (_settings.notifyRootMatches && _rootMatchGroups.isNotEmpty) ||
+      (_settings.notifyMotherMatches && _sharedMotherMatchGroups.isNotEmpty) ||
+      (_settings.notifyCrossMatches && _crossFamilyMatches.isNotEmpty);
+
+  bool get shouldShowBackupReminder =>
+      _settings.notifyBackupReminder &&
+      hasFamilies &&
+      _hasChangesSinceBackup;
+
+  DateTime? get lastBackupAt => _lastBackupAt;
+
+  AppSettings get settings => _settings;
+  BranchColorMode get colorMode => _settings.colorMode;
+  TreeViewMode get viewMode =>
+      _settings.showVisualTree ? _viewMode : TreeViewMode.outlineList;
+  TreeViewMode get rawViewMode => _viewMode;
   PdfTreeStyle get pdfTreeStyle => _pdfTreeStyle;
-  bool get isDarkMode => _isDarkMode;
-  bool get showMarriageArcs => _showMarriageArcs;
+  bool get isDarkMode => _settings.themePreference == AppThemePreference.dark;
+  bool get showMarriageArcs => _settings.showMarriageArcs;
   bool get isInitialized => _isInitialized;
+
+  Color activeAccentColor(bool isDark) => isDark
+      ? _settings.accentPreset.darkPrimary
+      : _settings.accentPreset.lightPrimary;
 
   Set<String> get collapsedNodeIds => Set.unmodifiable(_collapsedNodeIds);
   String? get selectedMemberId => _selectedMemberId;
@@ -112,8 +130,23 @@ class FamilyTreeController extends ChangeNotifier {
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _isDarkMode = prefs.getBool(_darkModeKey) ?? false;
+      final legacyDark = prefs.getBool(_darkModeKey) ?? false;
+      final savedSettingsJson = prefs.getString(_settingsStorageKey);
+      if (savedSettingsJson != null && savedSettingsJson.trim().isNotEmpty) {
+        final decodedSettings = jsonDecode(savedSettingsJson);
+        if (decodedSettings is Map<String, dynamic>) {
+          _settings = AppSettings.fromJson(decodedSettings);
+        }
+      } else if (legacyDark) {
+        _settings = _settings.copyWith(
+          themePreference: AppThemePreference.dark,
+        );
+      }
       _pdfTreeStyle = PdfTreeStyle.fromString(prefs.getString(_pdfTreeStyleKey));
+      final savedBackupIso = prefs.getString(_lastBackupKey);
+      if (savedBackupIso != null && savedBackupIso.isNotEmpty) {
+        _lastBackupAt = DateTime.tryParse(savedBackupIso);
+      }
       final savedJson = prefs.getString(_workspaceStorageKey);
       if (savedJson != null && savedJson.trim().isNotEmpty) {
         final decoded = jsonDecode(savedJson);
@@ -188,6 +221,7 @@ class FamilyTreeController extends ChangeNotifier {
       _families.add(updated);
       _activeFamilyId = updated.id;
     }
+    _hasChangesSinceBackup = true;
   }
 
   Future<void> _persist() async {
@@ -199,8 +233,12 @@ class FamilyTreeController extends ChangeNotifier {
         'families': _families.map((f) => f.toJson()).toList(),
       };
       await prefs.setString(_workspaceStorageKey, jsonEncode(payload));
-      await prefs.setBool(_darkModeKey, _isDarkMode);
+      await prefs.setBool(_darkModeKey, isDarkMode);
       await prefs.setString(_pdfTreeStyleKey, _pdfTreeStyle.name);
+      await prefs.setString(_settingsStorageKey, jsonEncode(_settings.toJson()));
+      if (_lastBackupAt != null) {
+        await prefs.setString(_lastBackupKey, _lastBackupAt!.toIso8601String());
+      }
     } catch (_) {
       // Ignore persistence errors in test environments.
     }
@@ -363,18 +401,37 @@ class FamilyTreeController extends ChangeNotifier {
     return merged;
   }
 
-  // ---- View & Display Controls ----
+  // ---- View, Display & Settings Controls ----
+
+  void updateSettings(AppSettings next) {
+    _settings = next;
+    notifyListeners();
+    _persist();
+  }
+
+  void resetSettings() {
+    _settings = const AppSettings();
+    _viewMode = TreeViewMode.verticalTree;
+    _pdfTreeStyle = PdfTreeStyle.rectangular;
+    notifyListeners();
+    _persist();
+  }
 
   void setColorMode(BranchColorMode mode) {
-    if (_colorMode == mode) return;
-    _colorMode = mode;
+    if (_settings.colorMode == mode) return;
+    _settings = _settings.copyWith(colorMode: mode);
     notifyListeners();
+    _persist();
   }
 
   void setViewMode(TreeViewMode mode) {
-    if (_viewMode == mode) return;
+    if (_viewMode == mode && _settings.showVisualTree) return;
     _viewMode = mode;
+    if (mode != TreeViewMode.outlineList && !_settings.showVisualTree) {
+      _settings = _settings.copyWith(showVisualTree: true);
+    }
     notifyListeners();
+    _persist();
   }
 
   void setPdfTreeStyle(PdfTreeStyle style) {
@@ -385,7 +442,17 @@ class FamilyTreeController extends ChangeNotifier {
   }
 
   void toggleDarkMode() {
-    _isDarkMode = !_isDarkMode;
+    final next = isDarkMode
+        ? AppThemePreference.light
+        : AppThemePreference.dark;
+    _settings = _settings.copyWith(themePreference: next);
+    notifyListeners();
+    _persist();
+  }
+
+  void markBackupCompleted() {
+    _lastBackupAt = DateTime.now();
+    _hasChangesSinceBackup = false;
     notifyListeners();
     _persist();
   }
@@ -503,8 +570,9 @@ class FamilyTreeController extends ChangeNotifier {
   }
 
   void toggleMarriageArcs() {
-    _showMarriageArcs = !_showMarriageArcs;
+    _settings = _settings.copyWith(showMarriageArcs: !_settings.showMarriageArcs);
     notifyListeners();
+    _persist();
   }
 
   FamilyMember addChild({
@@ -1272,6 +1340,15 @@ class FamilyTreeController extends ChangeNotifier {
   String exportJsonPretty() {
     const encoder = JsonEncoder.withIndent('  ');
     return encoder.convert(document.toJson());
+  }
+
+  String exportAllFamiliesJsonPretty() {
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert({
+      'version': 2,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'families': _families.map((f) => f.toJson()).toList(),
+    });
   }
 
   /// Imports a family JSON backup and adds it as a family in the workspace (non-destructive).

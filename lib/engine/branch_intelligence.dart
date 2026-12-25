@@ -468,6 +468,7 @@ class BranchIntelligence {
     String memberId,
     BranchColorMode mode, {
     required bool isDark,
+    Color? monochromeColor,
   }) {
     final m = memberById[memberId];
     final meta = metaById[memberId];
@@ -487,6 +488,9 @@ class BranchIntelligence {
         return m.gender == Gender.female
             ? BranchPalette.femaleColor
             : BranchPalette.maleColor;
+      case BranchColorMode.monochrome:
+        return monochromeColor ??
+            (isDark ? const Color(0xFF52B788) : const Color(0xFF1B4332));
     }
   }
 

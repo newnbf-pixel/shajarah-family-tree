@@ -32,6 +32,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   @override
   void initState() {
     super.initState();
+    _includeVisualTree = widget.controller.settings.includePdfVisualTree;
     _onlyFocusedBranch = widget.controller.focusedBranchAnchorId != null;
     _treeStyle = widget.controller.pdfTreeStyle;
   }
