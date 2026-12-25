@@ -27,19 +27,12 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   bool _includeVisualTree = true;
   bool _includeDirectoryTable = true;
   bool _onlyFocusedBranch = false;
-  late PdfTreeStyle _treeStyle;
 
   @override
   void initState() {
     super.initState();
     _includeVisualTree = widget.controller.settings.includePdfVisualTree;
     _onlyFocusedBranch = widget.controller.focusedBranchAnchorId != null;
-    _treeStyle = widget.controller.pdfTreeStyle;
-  }
-
-  void _selectTreeStyle(PdfTreeStyle style) {
-    setState(() => _treeStyle = style);
-    widget.controller.setPdfTreeStyle(style);
   }
 
   @override
@@ -77,62 +70,36 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                   ),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  // Direct live switcher: Rectangular vs Botanical Leaves PDF diagram
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<PdfTreeStyle>(
-                      segments: const [
-                        ButtonSegment(
-                          value: PdfTreeStyle.rectangular,
-                          icon: Icon(Icons.view_quilt_outlined, size: 17),
-                          label: Text('شجرة مستطيلات'),
-                        ),
-                        ButtonSegment(
-                          value: PdfTreeStyle.botanicalLeaves,
-                          icon: Icon(Icons.eco_outlined, size: 17),
-                          label: Text('أوراق شجر (نباتية)'),
-                        ),
-                      ],
-                      selected: {_treeStyle},
-                      onSelectionChanged: (s) => _selectTreeStyle(s.first),
+                  FilterChip(
+                    label: const Text('الرسم الشجري'),
+                    selected: _includeVisualTree,
+                    onSelected: (v) =>
+                        setState(() => _includeVisualTree = v),
+                  ),
+                  FilterChip(
+                    label: const Text('سجل الأنساب الكامل'),
+                    selected: _includeDirectoryTable,
+                    onSelected: (v) =>
+                        setState(() => _includeDirectoryTable = v),
+                  ),
+                  if (hasFocusedBranch)
+                    FilterChip(
+                      label: const Text('الفرع المحدد فقط'),
+                      selected: _onlyFocusedBranch,
+                      onSelected: (v) =>
+                          setState(() => _onlyFocusedBranch = v),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      FilterChip(
-                        label: const Text('الرسم الشجري'),
-                        selected: _includeVisualTree,
-                        onSelected: (v) =>
-                            setState(() => _includeVisualTree = v),
-                      ),
-                      FilterChip(
-                        label: const Text('سجل الأنساب الكامل'),
-                        selected: _includeDirectoryTable,
-                        onSelected: (v) =>
-                            setState(() => _includeDirectoryTable = v),
-                      ),
-                      if (hasFocusedBranch)
-                        FilterChip(
-                          label: const Text('الفرع المحدد فقط'),
-                          selected: _onlyFocusedBranch,
-                          onSelected: (v) =>
-                              setState(() => _onlyFocusedBranch = v),
-                        ),
-                    ],
-                  ),
                 ],
               ),
             ),
           Expanded(
             child: PdfPreview(
               key: ValueKey(
-                '$isKinship-$_includeVisualTree-$_includeDirectoryTable-$_onlyFocusedBranch-${_treeStyle.name}',
+                '$isKinship-$_includeVisualTree-$_includeDirectoryTable-$_onlyFocusedBranch',
               ),
               pdfFileName: fileName,
               initialPageFormat: PdfPageFormat.a4,
@@ -168,7 +135,6 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                         ? widget.controller.focusedBranchAnchorId
                         : null,
                     colorMode: widget.controller.colorMode,
-                    treeStyle: _treeStyle,
                   ),
                 );
               },

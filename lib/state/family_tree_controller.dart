@@ -11,7 +11,6 @@ import '../models/family_models.dart';
 class FamilyTreeController extends ChangeNotifier {
   static const String _workspaceStorageKey = 'shajarah_workspace_v2';
   static const String _darkModeKey = 'shajarah_dark_mode_v2';
-  static const String _pdfTreeStyleKey = 'shajarah_pdf_tree_style_v1';
   static const String _settingsStorageKey = 'shajarah_app_settings_v1';
   static const String _lastBackupKey = 'shajarah_last_backup_iso_v1';
 
@@ -31,7 +30,6 @@ class FamilyTreeController extends ChangeNotifier {
 
   AppSettings _settings = const AppSettings();
   TreeViewMode _viewMode = TreeViewMode.verticalTree;
-  PdfTreeStyle _pdfTreeStyle = PdfTreeStyle.rectangular;
   bool _isInitialized = false;
   DateTime? _lastBackupAt;
   bool _hasChangesSinceBackup = false;
@@ -84,7 +82,6 @@ class FamilyTreeController extends ChangeNotifier {
   TreeViewMode get viewMode =>
       _settings.showVisualTree ? _viewMode : TreeViewMode.outlineList;
   TreeViewMode get rawViewMode => _viewMode;
-  PdfTreeStyle get pdfTreeStyle => _pdfTreeStyle;
   bool get isDarkMode => _settings.themePreference == AppThemePreference.dark;
   bool get showMarriageArcs => _settings.showMarriageArcs;
   bool get isInitialized => _isInitialized;
@@ -142,7 +139,6 @@ class FamilyTreeController extends ChangeNotifier {
           themePreference: AppThemePreference.dark,
         );
       }
-      _pdfTreeStyle = PdfTreeStyle.fromString(prefs.getString(_pdfTreeStyleKey));
       final savedBackupIso = prefs.getString(_lastBackupKey);
       if (savedBackupIso != null && savedBackupIso.isNotEmpty) {
         _lastBackupAt = DateTime.tryParse(savedBackupIso);
@@ -234,7 +230,6 @@ class FamilyTreeController extends ChangeNotifier {
       };
       await prefs.setString(_workspaceStorageKey, jsonEncode(payload));
       await prefs.setBool(_darkModeKey, isDarkMode);
-      await prefs.setString(_pdfTreeStyleKey, _pdfTreeStyle.name);
       await prefs.setString(_settingsStorageKey, jsonEncode(_settings.toJson()));
       if (_lastBackupAt != null) {
         await prefs.setString(_lastBackupKey, _lastBackupAt!.toIso8601String());
@@ -412,7 +407,6 @@ class FamilyTreeController extends ChangeNotifier {
   void resetSettings() {
     _settings = const AppSettings();
     _viewMode = TreeViewMode.verticalTree;
-    _pdfTreeStyle = PdfTreeStyle.rectangular;
     notifyListeners();
     _persist();
   }
@@ -430,13 +424,6 @@ class FamilyTreeController extends ChangeNotifier {
     if (mode != TreeViewMode.outlineList && !_settings.showVisualTree) {
       _settings = _settings.copyWith(showVisualTree: true);
     }
-    notifyListeners();
-    _persist();
-  }
-
-  void setPdfTreeStyle(PdfTreeStyle style) {
-    if (_pdfTreeStyle == style) return;
-    _pdfTreeStyle = style;
     notifyListeners();
     _persist();
   }

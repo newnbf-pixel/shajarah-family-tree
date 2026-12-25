@@ -579,55 +579,6 @@ void main() {
     });
   });
 
-  group('PDF Tree Styles: Rectangular vs Botanical Leaves (v1.6.0)', () {
-    test('generates valid distinct PDFs for both rectangular and botanical leaf tree styles', () async {
-      final ctrl = FamilyTreeController();
-      expect(ctrl.pdfTreeStyle, PdfTreeStyle.rectangular);
-      ctrl.setPdfTreeStyle(PdfTreeStyle.botanicalLeaves);
-      expect(ctrl.pdfTreeStyle, PdfTreeStyle.botanicalLeaves);
-
-      // Build a 3-generation family tree with intra-family marriage & multi-wife mother attribution
-      final fam = ctrl.createFamily(
-        familyName: 'عائلة آل رشيد',
-        rootName: 'رشيد',
-        initialChildrenNames: ['سالم', 'ناصر', 'هدى'],
-      );
-      final kids = ctrl.intel.childrenByParentId[fam.rootId]!;
-      final w1 = ctrl.addSpouse(memberId: kids[0].id, spouseName: 'مريم')!;
-      final w2 = ctrl.addSpouse(memberId: kids[0].id, spouseName: 'سارة')!;
-      ctrl.addChild(parentId: kids[0].id, name: 'عمر', gender: Gender.male, motherSpouseId: w1.id);
-      ctrl.addChild(parentId: kids[0].id, name: 'سعد', gender: Gender.male, motherSpouseId: w2.id);
-      ctrl.addChild(parentId: kids[1].id, name: 'ليلى', gender: Gender.female);
-
-      final rectPdf = await PdfReportService.buildFamilyTreeReportPdf(
-        intel: ctrl.intel,
-        pageFormat: PdfPageFormat.a4,
-        options: const PdfReportOptions(treeStyle: PdfTreeStyle.rectangular),
-      );
-      final leafPdf = await PdfReportService.buildFamilyTreeReportPdf(
-        intel: ctrl.intel,
-        pageFormat: PdfPageFormat.a4,
-        options: const PdfReportOptions(treeStyle: PdfTreeStyle.botanicalLeaves),
-      );
-
-      expect(String.fromCharCodes(rectPdf.take(5)), '%PDF-');
-      expect(String.fromCharCodes(leafPdf.take(5)), '%PDF-');
-      expect(leafPdf.length, greaterThan(5000));
-      expect(leafPdf.length, isNot(rectPdf.length));
-    });
-
-    test('botanical leaf PDF renders cleanly even for a single-founder starter family', () async {
-      final ctrl = FamilyTreeController();
-      ctrl.createFamily(familyName: 'عائلة جديدة', rootName: 'أحمد');
-      final leafPdf = await PdfReportService.buildFamilyTreeReportPdf(
-        intel: ctrl.intel,
-        pageFormat: PdfPageFormat.a4,
-        options: const PdfReportOptions(treeStyle: PdfTreeStyle.botanicalLeaves),
-      );
-      expect(String.fromCharCodes(leafPdf.take(5)), '%PDF-');
-    });
-  });
-
   group('Settings, Hide-Tree Mode, Colors & Notifications (v1.7.0)', () {
     test('AppSettings serializes cleanly, disables visual tree completely when turned off, and filters notifications', () {
       final ctrl = FamilyTreeController();

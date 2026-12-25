@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
 import '../../theme/app_theme.dart';
 import '../pdf_preview_screen.dart';
@@ -86,12 +85,11 @@ class ResultsAndPdfTab extends StatelessWidget {
 
     final stats = controller.intel.computeStatistics();
     final branches = controller.intel.branches;
-    final selectedStyle = controller.pdfTreeStyle;
 
     return ListView(
       padding: AppSpacing.pageWithFab,
       children: [
-        // ---- Section 1: PDF Export & Chart Style Selector ----
+        // ---- Section 1: PDF Export ----
         Text(
           'تصدير وطباعة PDF',
           style: AppTypography.caption.copyWith(
@@ -142,7 +140,7 @@ class ResultsAndPdfTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'اختر شكل الرسم الشجري قبل المعاينة والطباعة',
+                          'تقرير PDF يشمل الإحصائيات والمخطط الشجري وسجل الأنساب',
                           style: AppTypography.caption.copyWith(
                             color: AppColors.inkMuted(isDark),
                             fontWeight: FontWeight.w400,
@@ -154,31 +152,6 @@ class ResultsAndPdfTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // Two equal-height visual style selector tiles: Rectangular vs Botanical Leaf Tree
-              Row(
-                children: [
-                  Expanded(
-                    child: _PdfStyleTile(
-                      style: PdfTreeStyle.rectangular,
-                      selected: selectedStyle == PdfTreeStyle.rectangular,
-                      onTap: () =>
-                          controller.setPdfTreeStyle(PdfTreeStyle.rectangular),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: _PdfStyleTile(
-                      style: PdfTreeStyle.botanicalLeaves,
-                      selected: selectedStyle == PdfTreeStyle.botanicalLeaves,
-                      onTap: () => controller
-                          .setPdfTreeStyle(PdfTreeStyle.botanicalLeaves),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: AppSpacing.lg),
               FilledButton.icon(
                 onPressed: () {
                   Navigator.push(
@@ -189,9 +162,7 @@ class ResultsAndPdfTab extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.print_outlined, size: 19),
-                label: Text(
-                  'معاينة وطباعة PDF (${selectedStyle.shortLabel})',
-                ),
+                label: const Text('معاينة وطباعة / مشاركة PDF'),
               ),
             ],
           ),
@@ -530,211 +501,4 @@ class _MetricCell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Clean architectural visual preview tile for choosing Rectangular vs Botanical Leaf PDF style.
-class _PdfStyleTile extends StatelessWidget {
-  const _PdfStyleTile({
-    required this.style,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final PdfTreeStyle style;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final brand = Theme.of(context).colorScheme.primary;
-
-    return Material(
-      color: selected
-          ? brand.withValues(alpha: isDark ? 0.14 : 0.06)
-          : AppColors.subtle(isDark),
-      borderRadius: AppRadius.mdAll,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.mdAll,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.mdAll,
-            border: Border.all(
-              color: selected ? brand : AppColors.border(isDark),
-              width: selected ? AppSizes.strokeActive : AppSizes.strokeHairline,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Crisp vector schematic preview (uniform 56px height)
-              SizedBox(
-                height: 56,
-                child: CustomPaint(
-                  painter: _PdfStylePreviewPainter(
-                    style: style,
-                    accent: selected ? brand : AppColors.inkMuted(isDark),
-                    isDark: isDark,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      style.shortLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.body.copyWith(
-                        color: selected ? brand : AppColors.ink(isDark),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 18,
-                    color: selected ? brand : AppColors.inkMuted(isDark),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                style == PdfTreeStyle.rectangular
-                    ? 'بطاقات مستطيلة وخطوط'
-                    : 'جذع وأغصان وأوراق',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.micro.copyWith(
-                  color: AppColors.inkMuted(isDark),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PdfStylePreviewPainter extends CustomPainter {
-  const _PdfStylePreviewPainter({
-    required this.style,
-    required this.accent,
-    required this.isDark,
-  });
-
-  final PdfTreeStyle style;
-  final Color accent;
-  final bool isDark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    if (style == PdfTreeStyle.rectangular) {
-      final linePaint = Paint()
-        ..color = accent.withValues(alpha: 0.55)
-        ..strokeWidth = 1.4
-        ..style = PaintingStyle.stroke;
-      final fillPaint = Paint()
-        ..color = accent.withValues(alpha: 0.14)
-        ..style = PaintingStyle.fill;
-      final borderPaint = Paint()
-        ..color = accent
-        ..strokeWidth = 1.4
-        ..style = PaintingStyle.stroke;
-
-      // Top root rect
-      final topRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, 12), width: 34, height: 14),
-        const Radius.circular(3),
-      );
-      canvas.drawRRect(topRect, fillPaint);
-      canvas.drawRRect(topRect, borderPaint);
-
-      // Orthogonal connector
-      final leftX = cx - 28;
-      final rightX = cx + 28;
-      final path = Path()
-        ..moveTo(cx, 19)
-        ..lineTo(cx, 28)
-        ..moveTo(leftX, 28)
-        ..lineTo(rightX, 28)
-        ..moveTo(leftX, 28)
-        ..lineTo(leftX, 37)
-        ..moveTo(rightX, 28)
-        ..lineTo(rightX, 37);
-      canvas.drawPath(path, linePaint);
-
-      // Two child rects
-      for (final x in [leftX, rightX]) {
-        final r = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, 44), width: 28, height: 13),
-          const Radius.circular(3),
-        );
-        canvas.drawRRect(r, fillPaint);
-        canvas.drawRRect(r, borderPaint);
-      }
-    } else {
-      // Botanical leaf tree preview: trunk + curved branches + 3 pointed leaves
-      final barkPaint = Paint()
-        ..color = isDark ? const Color(0xFFB08968) : const Color(0xFF6B4426)
-        ..strokeWidth = 2.6
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      final twigPaint = Paint()
-        ..color = isDark ? const Color(0xFFB08968) : const Color(0xFF6B4426)
-        ..strokeWidth = 1.6
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      final leafFill = Paint()
-        ..color = accent.withValues(alpha: 0.20)
-        ..style = PaintingStyle.fill;
-      final leafStroke = Paint()
-        ..color = accent
-        ..strokeWidth = 1.4
-        ..style = PaintingStyle.stroke;
-
-      // Trunk & curving boughs
-      final trunk = Path()
-        ..moveTo(cx, 52)
-        ..lineTo(cx, 30);
-      canvas.drawPath(trunk, barkPaint);
-
-      final branches = Path()
-        ..moveTo(cx, 34)
-        ..quadraticBezierTo(cx - 12, 30, cx - 22, 23)
-        ..moveTo(cx, 34)
-        ..quadraticBezierTo(cx + 12, 30, cx + 22, 23)
-        ..moveTo(cx, 30)
-        ..lineTo(cx, 16);
-      canvas.drawPath(branches, twigPaint);
-
-      void drawLeaf(Offset c, double rx, double ry) {
-        final p = Path()
-          ..moveTo(c.dx - rx, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy - ry * 1.4, c.dx + rx, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy + ry * 1.4, c.dx - rx, c.dy)
-          ..close();
-        canvas.drawPath(p, leafFill);
-        canvas.drawPath(p, leafStroke);
-      }
-
-      drawLeaf(Offset(cx, 10), 15, 7);
-      drawLeaf(Offset(cx - 24, 24), 14, 6.5);
-      drawLeaf(Offset(cx + 24, 24), 14, 6.5);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PdfStylePreviewPainter oldDelegate) =>
-      oldDelegate.style != style ||
-      oldDelegate.accent != accent ||
-      oldDelegate.isDark != isDark;
 }

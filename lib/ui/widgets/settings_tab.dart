@@ -17,7 +17,7 @@ class SettingsTab extends StatelessWidget {
   final VoidCallback onOpenBranchManager;
   final ValueChanged<String> onNotify;
 
-  static const String appVersionLabel = '1.7.0';
+  static const String appVersionLabel = '1.8.0';
 
   void _update(AppSettings next) {
     if (controller.settings.hapticFeedback) {
@@ -170,46 +170,6 @@ class SettingsTab extends StatelessWidget {
               value: s.includePdfVisualTree,
               onChanged: (v) => _update(s.copyWith(includePdfVisualTree: v)),
             ),
-            if (s.includePdfVisualTree) ...[
-              const Divider(height: 1),
-              Padding(
-                padding: AppSpacing.card,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'شكل الرسم الافتراضي في PDF',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.inkMuted(isDark),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<PdfTreeStyle>(
-                        segments: const [
-                          ButtonSegment(
-                            value: PdfTreeStyle.rectangular,
-                            label: Text('مستطيلات (عادية)'),
-                          ),
-                          ButtonSegment(
-                            value: PdfTreeStyle.botanicalLeaves,
-                            label: Text('أوراق شجر (نباتية)'),
-                          ),
-                        ],
-                        selected: {controller.pdfTreeStyle},
-                        onSelectionChanged: (sel) {
-                          if (s.hapticFeedback) {
-                            HapticFeedback.selectionClick();
-                          }
-                          controller.setPdfTreeStyle(sel.first);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ],
         ),
 
@@ -482,7 +442,7 @@ class SettingsTab extends StatelessWidget {
                     text: 'حاسبة صلة القرابة الدقيقة وتمييز الأشقاء والإخوة لأب ولأم.',
                   ),
                   const _AboutBullet(
-                    text: 'تصدير وطباعة تقارير PDF بنمط المستطيلات أو أوراق الشجر النباتية.',
+                    text: 'تصدير وطباعة تقارير PDF تشمل الإحصائيات والمخطط الشجري وسجل الأنساب.',
                   ),
                 ],
               ),
