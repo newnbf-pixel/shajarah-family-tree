@@ -1,0 +1,134 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
+
+import '../engine/pdf_report_service.dart';
+import '../models/family_models.dart';
+import '../state/family_tree_controller.dart';
+
+class PdfPreviewScreen extends StatefulWidget {
+  const PdfPreviewScreen({
+    super.key,
+    required this.controller,
+    this.kinshipCertificate,
+  });
+
+  final FamilyTreeController controller;
+
+  /// If non-null, renders a dedicated Kinship Result Certificate PDF instead of the full tree report.
+  final KinshipResult? kinshipCertificate;
+
+  @override
+  State<PdfPreviewScreen> createState() => _PdfPreviewScreenState();
+}
+
+class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
+  bool _includeVisualTree = true;
+  bool _includeDirectoryTable = true;
+  bool _onlyFocusedBranch = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _onlyFocusedBranch = widget.controller.focusedBranchAnchorId != null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isKinship = widget.kinshipCertificate != null;
+    final hasFocusedBranch = widget.controller.focusedBranchAnchorId != null;
+    final fileName = isKinship
+        ? 'نتيجة_صلة_القرابة.pdf'
+        : '${widget.controller.document.familyName.replaceAll(' ', '_')}.pdf';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isKinship
+              ? 'معاينة وطباعة نتيجة القرابة PDF'
+              : 'معاينة وطباعة الشجرة PDF',
+        ),
+      ),
+      body: Column(
+        children: [
+          if (!isKinship)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF17262B)
+                  : const Color(0xFFEEE9DC),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilterChip(
+                    label: const Text('الرسم الشجري'),
+                    selected: _includeVisualTree,
+                    onSelected: (v) => setState(() => _includeVisualTree = v),
+                  ),
+                  FilterChip(
+                    label: const Text('سجل الأنساب الكامل'),
+                    selected: _includeDirectoryTable,
+                    onSelected: (v) =>
+                        setState(() => _includeDirectoryTable = v),
+                  ),
+                  if (hasFocusedBranch)
+                    FilterChip(
+                      label: const Text('الفرع المحدد فقط'),
+                      selected: _onlyFocusedBranch,
+                      onSelected: (v) =>
+                          setState(() => _onlyFocusedBranch = v),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: PdfPreview(
+              key: ValueKey(
+                '$isKinship-$_includeVisualTree-$_includeDirectoryTable-$_onlyFocusedBranch',
+              ),
+              pdfFileName: fileName,
+              initialPageFormat: PdfPageFormat.a4,
+              canChangeOrientation: false,
+              canDebug: false,
+              allowPrinting: true,
+              allowSharing: true,
+              loadingWidget: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 12),
+                    Text('جاري تجهيز ملف PDF للطباعة...'),
+                  ],
+                ),
+              ),
+              build: (format) {
+                if (isKinship) {
+                  return PdfReportService.buildKinshipCertificatePdf(
+                    intel: widget.controller.intel,
+                    kinship: widget.kinshipCertificate!,
+                    pageFormat: format,
+                  );
+                }
+                return PdfReportService.buildFamilyTreeReportPdf(
+                  intel: widget.controller.intel,
+                  pageFormat: format,
+                  options: PdfReportOptions(
+                    includeVisualTree: _includeVisualTree,
+                    includeDirectoryTable: _includeDirectoryTable,
+                    focusedBranchAnchorId: _onlyFocusedBranch
+                        ? widget.controller.focusedBranchAnchorId
+                        : null,
+                    colorMode: widget.controller.colorMode,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

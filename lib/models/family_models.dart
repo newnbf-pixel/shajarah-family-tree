@@ -1,0 +1,442 @@
+import 'package:material_ui/material_ui.dart';
+
+enum Gender {
+  male,
+  female;
+
+  String get arabicLabel => this == Gender.male ? 'ذكر' : 'أنثى';
+  String get childLabel => this == Gender.male ? 'ابن' : 'ابنة';
+  String get deceasedHonorific =>
+      this == Gender.male ? 'رحمه الله' : 'رحمها الله';
+
+  static Gender fromString(String? value) {
+    return value == 'female' ? Gender.female : Gender.male;
+  }
+}
+
+/// Visual branch distinction modes switchable in real time.
+enum BranchColorMode {
+  byBranch,
+  byGeneration,
+  byGender;
+
+  String get arabicLabel {
+    switch (this) {
+      case BranchColorMode.byBranch:
+        return 'حسب الفروع';
+      case BranchColorMode.byGeneration:
+        return 'حسب الأجيال';
+      case BranchColorMode.byGender:
+        return 'حسب النوع';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case BranchColorMode.byBranch:
+        return Icons.account_tree_rounded;
+      case BranchColorMode.byGeneration:
+        return Icons.layers_rounded;
+      case BranchColorMode.byGender:
+        return Icons.people_alt_rounded;
+    }
+  }
+}
+
+/// Tree visualization modes.
+enum TreeViewMode {
+  verticalTree,
+  horizontalTree,
+  outlineList;
+
+  String get arabicLabel {
+    switch (this) {
+      case TreeViewMode.verticalTree:
+        return 'شجري عمودي';
+      case TreeViewMode.horizontalTree:
+        return 'شجري أفقي';
+      case TreeViewMode.outlineList:
+        return 'دليل هرمي';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case TreeViewMode.verticalTree:
+        return Icons.schema_rounded;
+      case TreeViewMode.horizontalTree:
+        return Icons.align_horizontal_right_rounded;
+      case TreeViewMode.outlineList:
+        return Icons.format_list_bulleted_rounded;
+    }
+  }
+}
+
+class SpouseInfo {
+  const SpouseInfo({
+    required this.id,
+    required this.name,
+    this.notes,
+  });
+
+  final String id;
+  final String name;
+  final String? notes;
+
+  SpouseInfo copyWith({
+    String? id,
+    String? name,
+    String? notes,
+  }) {
+    return SpouseInfo(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (notes != null && notes!.isNotEmpty) 'notes': notes,
+      };
+
+  factory SpouseInfo.fromJson(Map<String, dynamic> json) {
+    return SpouseInfo(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      notes: json['notes']?.toString(),
+    );
+  }
+}
+
+class FamilyMember {
+  const FamilyMember({
+    required this.id,
+    required this.name,
+    required this.gender,
+    this.parentId,
+    this.title,
+    this.birthYear,
+    this.deathYear,
+    this.isDeceased = false,
+    this.city,
+    this.phone,
+    this.notes,
+    this.spouses = const [],
+    this.isBranchAnchor = false,
+    this.branchTitle,
+    this.customColorValue,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String name;
+  final Gender gender;
+  final String? parentId;
+
+  /// Optional honorific or Kunya (e.g., "الشيخ", "د.", "أبو محمد").
+  final String? title;
+  final int? birthYear;
+  final int? deathYear;
+  final bool isDeceased;
+  final String? city;
+  final String? phone;
+  final String? notes;
+  final List<SpouseInfo> spouses;
+
+  /// When true (automatically true for Generation 2 primary branches, or manually
+  /// toggled on a deeper sub-branch), this node anchors a distinct named/colored branch.
+  final bool isBranchAnchor;
+
+  /// Custom branch/clan title (e.g., "فرع آل عبدالله" or "فخذ الصالح").
+  final String? branchTitle;
+
+  /// Optional ARGB color int overriding the auto-assigned branch color.
+  final int? customColorValue;
+
+  /// Controls sibling ordering in the tree.
+  final int sortOrder;
+
+  String get displayNameWithTitle {
+    if (title != null && title!.trim().isNotEmpty) {
+      return '${title!.trim()} $name';
+    }
+    return name;
+  }
+
+  String get lifespanText {
+    if (birthYear == null && deathYear == null) {
+      return isDeceased ? gender.deceasedHonorific : '';
+    }
+    if (birthYear != null && (isDeceased || deathYear != null)) {
+      return deathYear != null ? '$birthYear - $deathYear' : '$birthYear - ${gender.deceasedHonorific}';
+    }
+    if (birthYear != null) {
+      return 'مواليد $birthYear';
+    }
+    return 'توفي $deathYear';
+  }
+
+  FamilyMember copyWith({
+    String? id,
+    String? name,
+    Gender? gender,
+    Object? parentId = _sentinel,
+    Object? title = _sentinel,
+    Object? birthYear = _sentinel,
+    Object? deathYear = _sentinel,
+    bool? isDeceased,
+    Object? city = _sentinel,
+    Object? phone = _sentinel,
+    Object? notes = _sentinel,
+    List<SpouseInfo>? spouses,
+    bool? isBranchAnchor,
+    Object? branchTitle = _sentinel,
+    Object? customColorValue = _sentinel,
+    int? sortOrder,
+  }) {
+    return FamilyMember(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      gender: gender ?? this.gender,
+      parentId: parentId == _sentinel ? this.parentId : parentId as String?,
+      title: title == _sentinel ? this.title : title as String?,
+      birthYear: birthYear == _sentinel ? this.birthYear : birthYear as int?,
+      deathYear: deathYear == _sentinel ? this.deathYear : deathYear as int?,
+      isDeceased: isDeceased ?? this.isDeceased,
+      city: city == _sentinel ? this.city : city as String?,
+      phone: phone == _sentinel ? this.phone : phone as String?,
+      notes: notes == _sentinel ? this.notes : notes as String?,
+      spouses: spouses ?? this.spouses,
+      isBranchAnchor: isBranchAnchor ?? this.isBranchAnchor,
+      branchTitle:
+          branchTitle == _sentinel ? this.branchTitle : branchTitle as String?,
+      customColorValue: customColorValue == _sentinel
+          ? this.customColorValue
+          : customColorValue as int?,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'gender': gender.name,
+        'parentId': parentId,
+        if (title != null && title!.isNotEmpty) 'title': title,
+        if (birthYear != null) 'birthYear': birthYear,
+        if (deathYear != null) 'deathYear': deathYear,
+        'isDeceased': isDeceased,
+        if (city != null && city!.isNotEmpty) 'city': city,
+        if (phone != null && phone!.isNotEmpty) 'phone': phone,
+        if (notes != null && notes!.isNotEmpty) 'notes': notes,
+        if (spouses.isNotEmpty)
+          'spouses': spouses.map((s) => s.toJson()).toList(),
+        'isBranchAnchor': isBranchAnchor,
+        if (branchTitle != null && branchTitle!.isNotEmpty)
+          'branchTitle': branchTitle,
+        if (customColorValue != null) 'customColorValue': customColorValue,
+        'sortOrder': sortOrder,
+      };
+
+  factory FamilyMember.fromJson(Map<String, dynamic> json) {
+    final rawSpouses = json['spouses'] as List<dynamic>? ?? const [];
+    return FamilyMember(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      gender: Gender.fromString(json['gender']?.toString()),
+      parentId: json['parentId']?.toString(),
+      title: json['title']?.toString(),
+      birthYear: (json['birthYear'] as num?)?.toInt(),
+      deathYear: (json['deathYear'] as num?)?.toInt(),
+      isDeceased: json['isDeceased'] == true,
+      city: json['city']?.toString(),
+      phone: json['phone']?.toString(),
+      notes: json['notes']?.toString(),
+      spouses: rawSpouses
+          .whereType<Map<String, dynamic>>()
+          .map(SpouseInfo.fromJson)
+          .toList(),
+      isBranchAnchor: json['isBranchAnchor'] == true,
+      branchTitle: json['branchTitle']?.toString(),
+      customColorValue: (json['customColorValue'] as num?)?.toInt(),
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+const Object _sentinel = Object();
+
+class FamilyTreeDocument {
+  const FamilyTreeDocument({
+    required this.familyName,
+    required this.rootId,
+    required this.members,
+    this.subtitle,
+  });
+
+  final String familyName;
+  final String? subtitle;
+  final String rootId;
+  final List<FamilyMember> members;
+
+  FamilyTreeDocument copyWith({
+    String? familyName,
+    Object? subtitle = _sentinel,
+    String? rootId,
+    List<FamilyMember>? members,
+  }) {
+    return FamilyTreeDocument(
+      familyName: familyName ?? this.familyName,
+      subtitle: subtitle == _sentinel ? this.subtitle : subtitle as String?,
+      rootId: rootId ?? this.rootId,
+      members: members ?? this.members,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': 1,
+        'familyName': familyName,
+        if (subtitle != null && subtitle!.isNotEmpty) 'subtitle': subtitle,
+        'rootId': rootId,
+        'members': members.map((m) => m.toJson()).toList(),
+      };
+
+  factory FamilyTreeDocument.fromJson(Map<String, dynamic> json) {
+    final rawMembers = json['members'] as List<dynamic>? ?? const [];
+    return FamilyTreeDocument(
+      familyName: json['familyName']?.toString() ?? 'شجرة العائلة',
+      subtitle: json['subtitle']?.toString(),
+      rootId: json['rootId']?.toString() ?? '',
+      members: rawMembers
+          .whereType<Map<String, dynamic>>()
+          .map(FamilyMember.fromJson)
+          .toList(),
+    );
+  }
+}
+
+/// Computed logical metadata for every member in the family tree.
+class MemberComputedMeta {
+  const MemberComputedMeta({
+    required this.memberId,
+    required this.generation,
+    required this.lineageCode,
+    required this.primaryBranchId,
+    required this.activeBranchId,
+    required this.activeBranchName,
+    required this.branchBaseColor,
+    required this.depthInsideBranch,
+    required this.directChildrenCount,
+    required this.totalDescendantsCount,
+    required this.ancestorIds,
+    required this.fullPaternalLineage,
+  });
+
+  final String memberId;
+
+  /// 1-indexed generation (Root = 1, Children = 2, Grandchildren = 3...).
+  final int generation;
+
+  /// Logical hierarchical code (e.g. "1", "1.2", "1.2.1").
+  final String lineageCode;
+
+  /// ID of the Generation-2 Primary Branch (null for root).
+  final String? primaryBranchId;
+
+  /// ID of the nearest Branch Anchor (either Gen-2 Primary Branch, or a promoted Sub-Branch Anchor).
+  final String? activeBranchId;
+
+  /// Human-readable branch name (e.g. "فرع عبدالله" or custom branch title).
+  final String activeBranchName;
+
+  /// Base color of the active branch.
+  final Color branchBaseColor;
+
+  /// Number of generations below the active branch anchor (used for tonal shading).
+  final int depthInsideBranch;
+
+  final int directChildrenCount;
+  final int totalDescendantsCount;
+
+  /// Ordered from root down to this member (inclusive).
+  final List<String> ancestorIds;
+
+  /// Arabic lineage string (e.g. "محمد بن خالد بن عبدالله بن منصور").
+  final String fullPaternalLineage;
+}
+
+/// Summary of a primary or promoted family branch for the Smart Branch Bar & Branch Manager.
+class BranchSummary {
+  const BranchSummary({
+    required this.anchorId,
+    required this.title,
+    required this.anchorName,
+    required this.lineageCode,
+    required this.color,
+    required this.memberCount,
+    required this.livingCount,
+    required this.maxDepth,
+    required this.isSubBranch,
+  });
+
+  final String anchorId;
+  final String title;
+  final String anchorName;
+  final String lineageCode;
+  final Color color;
+  final int memberCount;
+  final int livingCount;
+  final int maxDepth;
+  final bool isSubBranch;
+}
+
+/// Result of computing kinship between two members.
+class KinshipResult {
+  const KinshipResult({
+    required this.fromId,
+    required this.toId,
+    required this.lowestCommonAncestorId,
+    required this.relationshipTitle,
+    required this.detailedExplanation,
+    required this.pathMemberIds,
+    required this.upSteps,
+    required this.downSteps,
+  });
+
+  final String fromId;
+  final String toId;
+  final String lowestCommonAncestorId;
+  final String relationshipTitle;
+  final String detailedExplanation;
+  final List<String> pathMemberIds;
+  final int upSteps;
+  final int downSteps;
+}
+
+class TreeStatistics {
+  const TreeStatistics({
+    required this.totalMembers,
+    required this.maleCount,
+    required this.femaleCount,
+    required this.livingCount,
+    required this.deceasedCount,
+    required this.totalGenerations,
+    required this.totalBranches,
+    required this.membersByGeneration,
+    required this.largestBranchName,
+    required this.largestBranchCount,
+  });
+
+  final int totalMembers;
+  final int maleCount;
+  final int femaleCount;
+  final int livingCount;
+  final int deceasedCount;
+  final int totalGenerations;
+  final int totalBranches;
+  final Map<int, int> membersByGeneration;
+  final String? largestBranchName;
+  final int largestBranchCount;
+}
