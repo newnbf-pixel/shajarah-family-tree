@@ -132,6 +132,8 @@ class FamilyMember {
     this.parentId,
     this.motherSpouseId,
     this.otherParentMemberId,
+    this.paternalFatherName,
+    this.knownMotherName,
     this.title,
     this.birthYear,
     this.deathYear,
@@ -152,11 +154,19 @@ class FamilyMember {
   final String? parentId;
 
   /// References the specific [SpouseInfo.id] on the parent's [spouses] list
-  /// identifying this child's mother (or second parent) — essential when a father has 2+ wives.
+  /// identifying this child's mother (when parent is male) or father (when parent is a shared mother).
   final String? motherSpouseId;
 
   /// Optional direct [FamilyMember.id] of the mother (or second parent) when both parents are in the same tree.
   final String? otherParentMemberId;
+
+  /// Paternal father's name when this founder/member is linked under a Shared Mother (إخوة لأم),
+  /// preserving authentic paternal lineage (e.g. "خالد بن سعد") rather than maternal attribution.
+  final String? paternalFatherName;
+
+  /// Optional mother name recorded on a standalone root founder so the app can auto-detect
+  /// when 2+ separate families share the same mother (أخوان لأم).
+  final String? knownMotherName;
 
   /// Optional honorific or Kunya (e.g., "الشيخ", "د.", "أبو محمد").
   final String? title;
@@ -210,6 +220,8 @@ class FamilyMember {
     Object? parentId = _sentinel,
     Object? motherSpouseId = _sentinel,
     Object? otherParentMemberId = _sentinel,
+    Object? paternalFatherName = _sentinel,
+    Object? knownMotherName = _sentinel,
     Object? title = _sentinel,
     Object? birthYear = _sentinel,
     Object? deathYear = _sentinel,
@@ -234,6 +246,12 @@ class FamilyMember {
       otherParentMemberId: otherParentMemberId == _sentinel
           ? this.otherParentMemberId
           : otherParentMemberId as String?,
+      paternalFatherName: paternalFatherName == _sentinel
+          ? this.paternalFatherName
+          : paternalFatherName as String?,
+      knownMotherName: knownMotherName == _sentinel
+          ? this.knownMotherName
+          : knownMotherName as String?,
       title: title == _sentinel ? this.title : title as String?,
       birthYear: birthYear == _sentinel ? this.birthYear : birthYear as int?,
       deathYear: deathYear == _sentinel ? this.deathYear : deathYear as int?,
@@ -261,6 +279,10 @@ class FamilyMember {
           'motherSpouseId': motherSpouseId,
         if (otherParentMemberId != null && otherParentMemberId!.isNotEmpty)
           'otherParentMemberId': otherParentMemberId,
+        if (paternalFatherName != null && paternalFatherName!.isNotEmpty)
+          'paternalFatherName': paternalFatherName,
+        if (knownMotherName != null && knownMotherName!.isNotEmpty)
+          'knownMotherName': knownMotherName,
         if (title != null && title!.isNotEmpty) 'title': title,
         if (birthYear != null) 'birthYear': birthYear,
         if (deathYear != null) 'deathYear': deathYear,
@@ -286,6 +308,8 @@ class FamilyMember {
       parentId: json['parentId']?.toString(),
       motherSpouseId: json['motherSpouseId']?.toString(),
       otherParentMemberId: json['otherParentMemberId']?.toString(),
+      paternalFatherName: json['paternalFatherName']?.toString(),
+      knownMotherName: json['knownMotherName']?.toString(),
       title: json['title']?.toString(),
       birthYear: (json['birthYear'] as num?)?.toInt(),
       deathYear: (json['deathYear'] as num?)?.toInt(),
@@ -398,6 +422,8 @@ class MemberComputedMeta {
     this.motherLinkedMemberId,
     this.motherBadgeColor,
     this.parentHasMultipleSpouses = false,
+    this.parentIsFemale = false,
+    this.isMaternalHalfBranch = false,
   });
 
   final String memberId;
@@ -432,17 +458,26 @@ class MemberComputedMeta {
   /// Arabic lineage string (e.g. "محمد بن خالد بن عبدالله بن منصور").
   final String fullPaternalLineage;
 
-  /// Resolved display name of this member's mother (or second parent), if assigned.
+  /// Resolved display name of the second parent: mother (when tree parent is father) OR father (when tree parent is a shared mother).
   final String? motherName;
 
-  /// Member ID of the mother if she is also an existing member of the same family tree.
+  /// Member ID of the second parent if also an existing member of the same family tree.
   final String? motherLinkedMemberId;
 
-  /// Distinct visual badge color for this mother among the father's wives.
+  /// Distinct visual badge color for this second parent among multiple spouses.
   final Color? motherBadgeColor;
 
-  /// True when this member's parent has 2 or more spouses (triggers clear mother badge on tree card).
+  /// True when this member's tree parent has 2 or more spouses.
   final bool parentHasMultipleSpouses;
+
+  /// True when this member's direct tree parent is female (e.g. Shared Mother uniting maternal half-siblings).
+  final bool parentIsFemale;
+
+  /// True when this member belongs to a maternal half-sibling branch (إخوة لأم) under a Shared Mother.
+  final bool isMaternalHalfBranch;
+
+  /// Crisp Arabic prefix for the second parent badge: "الأب" when parent is a shared mother, "الأم" when parent is a father.
+  String get secondParentPrefix => parentIsFemale ? 'الأب' : 'الأم';
 }
 
 /// Represents a verified marriage link between two existing members of the same family tree.

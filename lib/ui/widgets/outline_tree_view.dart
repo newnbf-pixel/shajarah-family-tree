@@ -161,10 +161,11 @@ class OutlineTreeView extends StatelessWidget {
                                           : Colors.black54,
                                     ),
                                   ),
-                                  if (item.meta.parentHasMultipleSpouses &&
+                                  if ((item.meta.parentHasMultipleSpouses ||
+                                          item.meta.isMaternalHalfBranch) &&
                                       item.meta.motherName != null)
                                     Text(
-                                      '• الأم: ${item.meta.motherName}',
+                                      '• ${item.meta.secondParentPrefix}: ${item.meta.motherName}${item.meta.isMaternalHalfBranch ? ' (أخ لأم)' : ''}',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,

@@ -59,16 +59,20 @@ class MemberNodeCard extends StatelessWidget {
             : (isDark ? const Color(0xFF30363D) : const Color(0xFFE2E8F0));
 
     final subtitleText = isRoot
-        ? 'الجد المؤسس • ${meta.lineageCode}'
+        ? '${member.gender == Gender.female ? 'الأم الجامعة' : 'الجد المؤسس'} • ${meta.lineageCode}'
         : member.isDeceased
             ? '${meta.lineageCode} • ${member.gender.deceasedHonorific}'
             : '${meta.lineageCode} • ${meta.activeBranchName}';
 
-    // Show mother tag prominently whenever the father has 2+ wives!
-    final showMotherPill = meta.parentHasMultipleSpouses &&
-        meta.motherName != null &&
-        meta.motherName!.isNotEmpty;
+    // Show second parent pill whenever parent has 2+ spouses OR this is a maternal half-sibling branch!
+    final showSecondParentPill =
+        (meta.parentHasMultipleSpouses || meta.isMaternalHalfBranch) &&
+            meta.motherName != null &&
+            meta.motherName!.isNotEmpty;
     final motherColor = meta.motherBadgeColor ?? Colors.pink.shade400;
+    final secondParentText = meta.isMaternalHalfBranch
+        ? '${meta.secondParentPrefix}: ${meta.motherName} • أخ لأم'
+        : '${meta.secondParentPrefix}: ${meta.motherName}';
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
@@ -164,7 +168,7 @@ class MemberNodeCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
 
-                            // Clean Name, metadata & mother/spouse line
+                            // Clean Name, metadata & mother/father/spouse line
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -192,7 +196,7 @@ class MemberNodeCard extends StatelessWidget {
                                       color: mutedColor,
                                     ),
                                   ),
-                                  if (showMotherPill) ...[
+                                  if (showSecondParentPill) ...[
                                     const SizedBox(height: 3),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -219,11 +223,11 @@ class MemberNodeCard extends StatelessWidget {
                                           const SizedBox(width: 4),
                                           Flexible(
                                             child: Text(
-                                              'الأم: ${meta.motherName}',
+                                              secondParentText,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 9.2,
+                                                fontSize: 9.0,
                                                 fontWeight: FontWeight.w800,
                                                 color: motherColor,
                                               ),
@@ -248,7 +252,7 @@ class MemberNodeCard extends StatelessWidget {
                                           child: Text(
                                             member.spouses.length == 1
                                                 ? member.spouses.first.name
-                                                : '${member.spouses.length} زوجات: ${member.spouses.first.name}...',
+                                                : '${member.spouses.length} ${member.gender == Gender.female ? 'أزواج' : 'زوجات'}: ${member.spouses.first.name}...',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(

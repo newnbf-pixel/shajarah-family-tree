@@ -54,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     List<String> initialFamilyIds = const [],
     FamilyMergeStrategy? strategy,
     String? targetMemberId,
+    String? initialSharedMotherName,
   }) async {
     final mergedId = await showModalBottomSheet<String>(
       context: context,
@@ -64,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
         initialSelectedFamilyIds: initialFamilyIds,
         initialStrategy: strategy,
         initialTargetMemberId: targetMemberId,
+        initialSharedMotherName: initialSharedMotherName,
       ),
     );
     if (mergedId != null && mounted) {
@@ -434,11 +436,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   initialFamilyIds = const [],
                   strategy,
                   targetMemberId,
+                  initialSharedMotherName,
                 }) =>
                     _openLinkFamiliesSheet(
                   initialFamilyIds: initialFamilyIds,
                   strategy: strategy,
                   targetMemberId: targetMemberId,
+                  initialSharedMotherName: initialSharedMotherName,
                 ),
                 onImportBackup: _openImportBackupDialog,
               ),

@@ -22,6 +22,7 @@ class FamiliesHubTab extends StatelessWidget {
     List<String> initialFamilyIds,
     FamilyMergeStrategy? strategy,
     String? targetMemberId,
+    String? initialSharedMotherName,
   }) onLinkFamilies;
   final VoidCallback onImportBackup;
 
@@ -62,7 +63,7 @@ class FamiliesHubTab extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'أنشئ عائلة جديدة ووسّعها تدريجياً لتتحول إلى شجرة كاملة، أو أنشئ عدة عوائل وسيتعرف التطبيق تلقائياً على تشابه اسم الجذر لربطها في شجرة واحدة.',
+                'أنشئ عائلة جديدة ووسّعها تدريجياً لتتحول إلى شجرة كاملة، أو أنشئ عدة عوائل واربطها عند تشابه الجذر أو عبر أم واحدة جامعة (إخوة لأم).',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -101,6 +102,7 @@ class FamiliesHubTab extends StatelessWidget {
     }
 
     final rootMatches = controller.rootMatchGroups;
+    final motherMatches = controller.sharedMotherMatchGroups;
     final crossMatches = controller.crossFamilyMatches;
 
     return ListView(
@@ -134,6 +136,73 @@ class FamiliesHubTab extends StatelessWidget {
             ],
           ],
         ),
+
+        // Smart Shared-Mother Match Banner(s) — Maternal Half-Siblings (إخوة لأم)!
+        for (final mGroup in motherMatches) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Colors.pink.shade400.withValues(alpha: isDark ? 0.24 : 0.11),
+                  const Color(0xFFC28E2C)
+                      .withValues(alpha: isDark ? 0.16 : 0.07),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.pink.shade400.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.favorite_rounded,
+                      color: Colors.pink.shade400,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'أم مشتركة «${mGroup.displayMotherName}» (إخوة لأم)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'تشترك ${mGroup.familyIds.length} عوائل (${mGroup.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في أم واحدة. يمكنك ربطها كإخوة لأم مع حفظ نسب كل عائلة لأبيها.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => onLinkFamilies(
+                      initialFamilyIds: mGroup.familyIds,
+                      strategy: FamilyMergeStrategy.uniteUnderSharedMother,
+                      initialSharedMotherName: mGroup.displayMotherName,
+                    ),
+                    icon: const Icon(Icons.link_rounded, size: 18),
+                    label: const Text('ربط كإخوة لأم'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         // Smart Root-Name Match Suggestion Banner(s)
         for (final group in rootMatches) ...[

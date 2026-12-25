@@ -21,6 +21,8 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
   final _familyNameCtrl = TextEditingController();
   final _rootNameCtrl = TextEditingController();
   final _rootTitleCtrl = TextEditingController();
+  final _rootFatherCtrl = TextEditingController();
+  final _rootMotherCtrl = TextEditingController();
   final _birthYearCtrl = TextEditingController();
   final _cityCtrl = TextEditingController();
   final _spouseCtrl = TextEditingController();
@@ -29,12 +31,15 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
   Gender _gender = Gender.male;
   bool _isDeceased = false;
   String? _matchingExistingFamilyName;
+  String? _matchingMotherFamilyName;
 
   @override
   void dispose() {
     _familyNameCtrl.dispose();
     _rootNameCtrl.dispose();
     _rootTitleCtrl.dispose();
+    _rootFatherCtrl.dispose();
+    _rootMotherCtrl.dispose();
     _birthYearCtrl.dispose();
     _cityCtrl.dispose();
     _spouseCtrl.dispose();
@@ -65,6 +70,30 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
     }
   }
 
+  void _checkMotherMatch(String value) {
+    final norm = FamilyLinkerEngine.normalizeArabicName(value);
+    if (norm.isEmpty) {
+      if (_matchingMotherFamilyName != null) {
+        setState(() => _matchingMotherFamilyName = null);
+      }
+      return;
+    }
+
+    String? matched;
+    for (final fam in widget.controller.families) {
+      final root = fam.rootMember;
+      final otherMother = root?.knownMotherName;
+      if (otherMother != null &&
+          FamilyLinkerEngine.normalizeArabicName(otherMother) == norm) {
+        matched = fam.familyName;
+        break;
+      }
+    }
+    if (matched != _matchingMotherFamilyName) {
+      setState(() => _matchingMotherFamilyName = matched);
+    }
+  }
+
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
@@ -78,6 +107,8 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
       familyName: _familyNameCtrl.text,
       rootName: _rootNameCtrl.text,
       rootTitle: _rootTitleCtrl.text,
+      rootFatherName: _rootFatherCtrl.text,
+      rootMotherName: _rootMotherCtrl.text,
       rootGender: _gender,
       rootBirthYear: int.tryParse(_birthYearCtrl.text.trim()),
       rootIsDeceased: _isDeceased,
@@ -219,6 +250,66 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
                             Expanded(
                               child: Text(
                                 'تشابه ذكي: يوجد عائلة أخرى («$_matchingExistingFamilyName») بنفس اسم الجذر — يمكنك ربطهما في شجرة موحدة من صفحة العوائل!',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Optional Father & Mother of Root Founder (enables auto-detecting maternal half-siblings!)
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _rootFatherCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'اسم والد الجذر (اختياري)',
+                              hintText: 'مثال: سعد',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _rootMotherCtrl,
+                            onChanged: _checkMotherMatch,
+                            decoration: const InputDecoration(
+                              labelText: 'اسم أم الجذر (اختياري)',
+                              hintText: 'لربط الإخوة لأم',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    if (_matchingMotherFamilyName != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: Colors.pink.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.pink.shade400.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.favorite_rounded,
+                              color: Colors.pink.shade400,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'تشابه أم مشتركة: «$_matchingMotherFamilyName» تشترك في نفس الأم — يمكنك ربطهما كإخوة لأم في شجرة واحدة!',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,

@@ -11,12 +11,14 @@ class LinkFamiliesSheet extends StatefulWidget {
     this.initialSelectedFamilyIds = const [],
     this.initialStrategy,
     this.initialTargetMemberId,
+    this.initialSharedMotherName,
   });
 
   final FamilyTreeController controller;
   final List<String> initialSelectedFamilyIds;
   final FamilyMergeStrategy? initialStrategy;
   final String? initialTargetMemberId;
+  final String? initialSharedMotherName;
 
   @override
   State<LinkFamiliesSheet> createState() => _LinkFamiliesSheetState();
@@ -27,6 +29,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
   late FamilyMergeStrategy _strategy;
   final _unifiedNameCtrl = TextEditingController();
   final _sharedRootCtrl = TextEditingController();
+  final Map<String, TextEditingController> _fatherCtrlsByFamId = {};
   String? _targetMemberId;
   bool _keepOriginals = true;
 
@@ -38,10 +41,31 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
       _selectedIds.add(widget.controller.families[0].id);
       _selectedIds.add(widget.controller.families[1].id);
     }
+
+    // Initialize father controllers from existing family root paternalFatherName if present
+    for (final fam in widget.controller.families) {
+      _fatherCtrlsByFamId[fam.id] = TextEditingController(
+        text: fam.rootMember?.paternalFatherName ?? '',
+      );
+    }
+
+    if (widget.initialSharedMotherName != null &&
+        widget.initialSharedMotherName!.trim().isNotEmpty) {
+      _sharedRootCtrl.text = widget.initialSharedMotherName!.trim();
+    } else {
+      // Auto-fill shared mother name if selected families share knownMotherName
+      final commonMother = _detectedSharedMotherName;
+      if (commonMother != null) {
+        _sharedRootCtrl.text = commonMother;
+      }
+    }
+
     _strategy = widget.initialStrategy ??
         (_allSelectedShareSameRoot
             ? FamilyMergeStrategy.unifySameRoot
-            : FamilyMergeStrategy.uniteUnderNewAncestor);
+            : (_detectedSharedMotherName != null
+                ? FamilyMergeStrategy.uniteUnderSharedMother
+                : FamilyMergeStrategy.uniteUnderNewAncestor));
     _targetMemberId = widget.initialTargetMemberId;
     _refreshSuggestedName();
   }
@@ -50,6 +74,9 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
   void dispose() {
     _unifiedNameCtrl.dispose();
     _sharedRootCtrl.dispose();
+    for (final c in _fatherCtrlsByFamId.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -72,15 +99,43 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
     });
   }
 
+  String? get _detectedSharedMotherName {
+    final selected = _selectedFamilies;
+    if (selected.length < 2) return null;
+    final firstMother = selected.first.rootMember?.knownMotherName;
+    if (firstMother == null || firstMother.trim().isEmpty) return null;
+    final norm = FamilyLinkerEngine.normalizeArabicName(firstMother);
+    if (norm.isEmpty) return null;
+    final allMatch = selected.every((f) {
+      final m = f.rootMember?.knownMotherName;
+      return m != null && FamilyLinkerEngine.normalizeArabicName(m) == norm;
+    });
+    return allMatch ? firstMother.trim() : null;
+  }
+
   void _refreshSuggestedName() {
     final selected = _selectedFamilies;
     if (selected.isEmpty) return;
     final firstRoot = selected.first.rootMember?.name ?? '';
+
+    if (_strategy == FamilyMergeStrategy.uniteUnderSharedMother) {
+      final mName = _sharedRootCtrl.text.trim().isNotEmpty
+          ? _sharedRootCtrl.text.trim()
+          : (_detectedSharedMotherName ?? '');
+      if (mName.isNotEmpty) {
+        _unifiedNameCtrl.text = 'شجرة أبناء $mName (إخوة لأم)';
+      } else {
+        _unifiedNameCtrl.text = 'شجرة الإخوة لأم (${selected.length} عوائل)';
+      }
+      return;
+    }
+
     if (_allSelectedShareSameRoot && firstRoot.isNotEmpty) {
       _unifiedNameCtrl.text = 'شجرة آل $firstRoot الموحدة';
     } else if (_unifiedNameCtrl.text.trim().isEmpty) {
       _unifiedNameCtrl.text = 'الشجرة الموحدة (${selected.length} عوائل)';
     }
+
     if (_strategy == FamilyMergeStrategy.attachUnderMember &&
         selected.isNotEmpty) {
       final base = selected.first;
@@ -95,12 +150,29 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
     final selected = _selectedFamilies;
     if (selected.length < 2) return;
 
-    if (_strategy == FamilyMergeStrategy.uniteUnderNewAncestor &&
+    if ((_strategy == FamilyMergeStrategy.uniteUnderNewAncestor ||
+            _strategy == FamilyMergeStrategy.uniteUnderSharedMother) &&
         _sharedRootCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى إدخال اسم الجد الأعلى الجامع.')),
+        SnackBar(
+          content: Text(
+            _strategy == FamilyMergeStrategy.uniteUnderSharedMother
+                ? 'يرجى إدخال اسم الأم الجامعة.'
+                : 'يرجى إدخال اسم الجد الأعلى الجامع.',
+          ),
+        ),
       );
       return;
+    }
+
+    final fathersMap = <String, String>{};
+    if (_strategy == FamilyMergeStrategy.uniteUnderSharedMother) {
+      for (final fam in selected) {
+        final txt = _fatherCtrlsByFamId[fam.id]?.text.trim() ?? '';
+        if (txt.isNotEmpty) {
+          fathersMap[fam.id] = txt;
+        }
+      }
     }
 
     final merged = widget.controller.linkOrMergeFamilies(
@@ -108,7 +180,12 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
       strategy: _strategy,
       unifiedFamilyName: _unifiedNameCtrl.text,
       newSharedRootName: _sharedRootCtrl.text,
+      newSharedRootGender:
+          _strategy == FamilyMergeStrategy.uniteUnderSharedMother
+              ? Gender.female
+              : Gender.male,
       targetMemberIdInFirstFamily: _targetMemberId,
+      fatherNamesByFamilyId: fathersMap,
       keepOriginalFamilies: _keepOriginals,
     );
 
@@ -125,6 +202,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
     final totalMembers =
         selected.fold<int>(0, (sum, f) => sum + f.members.length);
     final sameRoot = _allSelectedShareSameRoot;
+    final sharedMotherDetected = _detectedSharedMotherName;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -171,7 +249,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                           ),
                         ),
                         Text(
-                          'اختر عائلتين أو أكثر لربطها عند تشابه الجذر أو تحت جد جامع',
+                          'اختر عائلتين أو أكثر لربطها عبر الجذر، أو عبر أم واحدة (إخوة لأم)',
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                       ],
@@ -208,6 +286,10 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                             }
                             if (_allSelectedShareSameRoot) {
                               _strategy = FamilyMergeStrategy.unifySameRoot;
+                            } else if (_detectedSharedMotherName != null) {
+                              _strategy =
+                                  FamilyMergeStrategy.uniteUnderSharedMother;
+                              _sharedRootCtrl.text = _detectedSharedMotherName!;
                             }
                             _refreshSuggestedName();
                           });
@@ -225,7 +307,12 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          'الجذر: ${fam.rootMember?.displayNameWithTitle ?? '-'} • ${fam.members.length} فرد',
+                          [
+                            'الجذر: ${fam.rootMember?.displayNameWithTitle ?? '-'}',
+                            if (fam.rootMember?.knownMotherName != null)
+                              'الأم: ${fam.rootMember!.knownMotherName}',
+                            '${fam.members.length} فرد',
+                          ].join(' • '),
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
@@ -249,7 +336,35 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'تطابق تام في اسم الجذر «${selected.first.rootMember?.name}» — يُنصح بخيار "توحيد الجذر المتشابه".',
+                              'تطابق في اسم الجذر «${selected.first.rootMember?.name}» — يُنصح بخيار "توحيد الجذر المتشابه".',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (sharedMotherDetected != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.pink.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.favorite_rounded,
+                            color: Colors.pink.shade400,
+                            size: 19,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'أم مشتركة «$sharedMotherDetected» (إخوة لأم) — يُنصح بخيار "ربط عبر أم واحدة جامعة".',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -268,6 +383,24 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                   ),
                   const SizedBox(height: 8),
                   _StrategyOptionTile(
+                    selected:
+                        _strategy == FamilyMergeStrategy.uniteUnderSharedMother,
+                    icon: Icons.favorite_rounded,
+                    accentColor: Colors.pink.shade400,
+                    title: 'ربط عبر أم واحدة جامعة (إخوة لأم — آباء مختلفون)',
+                    subtitle:
+                        'يربط مؤسسي عائلتين أو أكثر كإخوة من جهة الأم فقط، مع حفظ نسب واسم أب كل عائلة بشكل مستقل.',
+                    onTap: () => setState(() {
+                      _strategy = FamilyMergeStrategy.uniteUnderSharedMother;
+                      if (_sharedRootCtrl.text.trim().isEmpty &&
+                          sharedMotherDetected != null) {
+                        _sharedRootCtrl.text = sharedMotherDetected;
+                      }
+                      _refreshSuggestedName();
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  _StrategyOptionTile(
                     selected: _strategy == FamilyMergeStrategy.unifySameRoot,
                     icon: Icons.merge_type_rounded,
                     title: 'توحيد الجذر المتشابه في جذر واحد',
@@ -283,11 +416,12 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                     selected:
                         _strategy == FamilyMergeStrategy.uniteUnderNewAncestor,
                     icon: Icons.account_tree_rounded,
-                    title: 'ربطها تحت جد أعلى جامع جديد',
+                    title: 'ربطها تحت جد أعلى جامع جديد (أب جامع)',
                     subtitle:
                         'إنشاء جد أعلى يجمع العوائل المختارة وتصبح كل عائلة فرعاً رئيسياً مستقلاً.',
                     onTap: () => setState(() {
                       _strategy = FamilyMergeStrategy.uniteUnderNewAncestor;
+                      _refreshSuggestedName();
                     }),
                   ),
                   const SizedBox(height: 8),
@@ -306,7 +440,61 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
 
                   const SizedBox(height: 14),
 
-                  if (_strategy == FamilyMergeStrategy.uniteUnderNewAncestor) ...[
+                  if (_strategy ==
+                      FamilyMergeStrategy.uniteUnderSharedMother) ...[
+                    TextField(
+                      controller: _sharedRootCtrl,
+                      onChanged: (_) => _refreshSuggestedName(),
+                      decoration: const InputDecoration(
+                        labelText: 'اسم الأم الجامعة *',
+                        hintText: 'مثال: نورة بنت عبدالله',
+                        prefixIcon: Icon(Icons.favorite_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF21262D)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: Colors.pink.shade400.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'والد مؤسس كل عائلة (اختياري لحفظ نسب كل فرع لأبيه):',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          for (final fam in selected)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TextField(
+                                controller: _fatherCtrlsByFamId[fam.id],
+                                decoration: InputDecoration(
+                                  labelText:
+                                      'أب «${fam.rootMember?.name ?? fam.familyName}» (${fam.familyName})',
+                                  hintText: 'مثال: سعد / منصور',
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (_strategy ==
+                      FamilyMergeStrategy.uniteUnderNewAncestor) ...[
                     TextField(
                       controller: _sharedRootCtrl,
                       decoration: const InputDecoration(
@@ -346,7 +534,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                     controller: _unifiedNameCtrl,
                     decoration: const InputDecoration(
                       labelText: 'اسم الشجرة الموحدة الناتجة',
-                      hintText: 'مثال: شجرة آل عبدالله الموحدة',
+                      hintText: 'مثال: شجرة أبناء نورة (إخوة لأم)',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -386,6 +574,7 @@ class _StrategyOptionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.accentColor = const Color(0xFF0D9488),
   });
 
   final bool selected;
@@ -393,6 +582,7 @@ class _StrategyOptionTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -404,12 +594,12 @@ class _StrategyOptionTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF0D9488).withValues(alpha: isDark ? 0.18 : 0.08)
+              ? accentColor.withValues(alpha: isDark ? 0.18 : 0.08)
               : (isDark ? const Color(0xFF21262D) : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected
-                ? const Color(0xFF0D9488)
+                ? accentColor
                 : Colors.grey.withValues(alpha: 0.22),
             width: selected ? 1.6 : 1,
           ),
@@ -419,7 +609,7 @@ class _StrategyOptionTile extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: selected ? const Color(0xFF0D9488) : Colors.grey,
+              color: selected ? accentColor : Colors.grey,
               size: 21,
             ),
             const SizedBox(width: 10),
@@ -449,7 +639,7 @@ class _StrategyOptionTile extends StatelessWidget {
               selected
                   ? Icons.radio_button_checked_rounded
                   : Icons.radio_button_off_rounded,
-              color: selected ? const Color(0xFF0D9488) : Colors.grey,
+              color: selected ? accentColor : Colors.grey,
               size: 20,
             ),
           ],

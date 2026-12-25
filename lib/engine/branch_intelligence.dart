@@ -238,16 +238,19 @@ class BranchIntelligence {
         curDepthInside = depthInsideBranch + 1;
       }
 
-      // Resolve mother attribution from parent's spouses list (or otherParentMemberId)
+      // Resolve second parent attribution (mother if parent is male, father if parent is a shared mother)
       String? motherName;
       String? motherLinkedId = node.otherParentMemberId;
       Color? motherColor;
       var parentMultiSpouses = false;
+      var parentIsFemale = false;
+      var isMaternalHalfBranch = false;
 
       if (node.parentId != null) {
         final parent = memberById[node.parentId!];
         if (parent != null) {
           parentMultiSpouses = parent.spouses.length > 1;
+          parentIsFemale = parent.gender == Gender.female;
           SpouseInfo? matchedSpouse;
           if (node.motherSpouseId != null) {
             for (final sp in parent.spouses) {
@@ -257,7 +260,6 @@ class BranchIntelligence {
               }
             }
           } else if (parent.spouses.length == 1) {
-            // If parent has only 1 spouse, implicitly resolve mother for rich details.
             matchedSpouse = parent.spouses.first;
           }
 
@@ -265,12 +267,26 @@ class BranchIntelligence {
             motherName = resolveSpouseName(matchedSpouse);
             motherLinkedId ??= matchedSpouse.linkedMemberId;
             motherColor = spouseBadgeColor(parent.id, matchedSpouse.id);
+          } else if (node.paternalFatherName != null &&
+              node.paternalFatherName!.trim().isNotEmpty) {
+            motherName = node.paternalFatherName!.trim();
+            motherColor = _spouseBadgePalette.first;
           } else if (motherLinkedId != null &&
               memberById.containsKey(motherLinkedId)) {
             motherName = memberById[motherLinkedId]!.displayNameWithTitle;
             motherColor = _spouseBadgePalette.first;
           }
+
+          if (parentIsFemale &&
+              (parentMultiSpouses ||
+                  (node.paternalFatherName != null &&
+                      node.paternalFatherName!.trim().isNotEmpty))) {
+            isMaternalHalfBranch = true;
+          }
         }
+      } else if (node.knownMotherName != null &&
+          node.knownMotherName!.trim().isNotEmpty) {
+        motherName = node.knownMotherName!.trim();
       }
 
       final pathWithSelf = [...ancestorIds, node.id];
@@ -294,6 +310,8 @@ class BranchIntelligence {
         motherLinkedMemberId: motherLinkedId,
         motherBadgeColor: motherColor,
         parentHasMultipleSpouses: parentMultiSpouses,
+        parentIsFemale: parentIsFemale,
+        isMaternalHalfBranch: isMaternalHalfBranch,
       );
 
       for (var i = 0; i < kids.length; i++) {
@@ -317,7 +335,9 @@ class BranchIntelligence {
       lineageCode: '1',
       primaryBranchId: null,
       activeBranchId: null,
-      activeBranchName: 'الجذر المؤسس',
+      activeBranchName: root.gender == Gender.female
+          ? 'الأم الجامعة'
+          : 'الجذر المؤسس',
       branchColor: BranchPalette.rootGold,
       depthInsideBranch: 0,
       ancestorIds: const [],
@@ -355,7 +375,9 @@ class BranchIntelligence {
     }
   }
 
-  /// Builds authentic Arabic lineage string: e.g. "سارة بنت خالد بن عبدالله بن منصور".
+  /// Builds authentic Arabic paternal lineage string: e.g. "سارة بنت خالد بن عبدالله بن منصور".
+  /// When ascending into a Shared Mother (إخوة لأم), uses the branch founder's real
+  /// [paternalFatherName] instead of attributing paternal lineage to the mother.
   String _buildArabicLineage(List<String> pathRootToSelf) {
     if (pathRootToSelf.isEmpty) return '';
     final reversed = pathRootToSelf.reversed.toList();
@@ -369,10 +391,52 @@ class BranchIntelligence {
         final prev = memberById[reversed[i - 1]];
         final connector =
             (prev != null && prev.gender == Gender.female) ? 'بنت' : 'بن';
+        // If this ancestor is a female Shared Mother and the child has a recorded father,
+        // stop at the real father's name to preserve authentic Arabic paternal lineage.
+        if (m.gender == Gender.female && prev != null) {
+          final fatherName = _resolveFatherNameUnderFemaleParent(prev, m);
+          if (fatherName != null && fatherName.isNotEmpty) {
+            parts.add('$connector $fatherName');
+            break;
+          }
+          // Even without explicit father name, mark maternal connection clearly.
+          parts.add('(من الأم ${m.name})');
+          break;
+        }
         parts.add('$connector ${m.name}');
+      }
+
+      // If this member itself is the root of a maternal half-sibling family with paternalFatherName,
+      // append their father's name when no male parent exists above them.
+      if (i == reversed.length - 1 &&
+          m.paternalFatherName != null &&
+          m.paternalFatherName!.trim().isNotEmpty) {
+        final connector = m.gender == Gender.female ? 'بنت' : 'بن';
+        parts.add('$connector ${m.paternalFatherName!.trim()}');
       }
     }
     return parts.join(' ');
+  }
+
+  String? _resolveFatherNameUnderFemaleParent(
+    FamilyMember child,
+    FamilyMember femaleParent,
+  ) {
+    if (child.paternalFatherName != null &&
+        child.paternalFatherName!.trim().isNotEmpty) {
+      return child.paternalFatherName!.trim();
+    }
+    if (child.motherSpouseId != null) {
+      for (final sp in femaleParent.spouses) {
+        if (sp.id == child.motherSpouseId) {
+          return resolveSpouseName(sp);
+        }
+      }
+    }
+    if (femaleParent.spouses.length == 1) {
+      return resolveSpouseName(femaleParent.spouses.first);
+    }
+    return null;
   }
 
   /// Returns all member IDs inside [rootMemberId]'s subtree (including itself).
@@ -467,21 +531,59 @@ class BranchIntelligence {
     final fullPath = [...upPath, ...downPath];
 
     final isToFemale = toMember.gender == Gender.female;
+    final lcaIsFemale = lcaMember.gender == Gender.female;
+
+    // Determine whether the two branches diverging at LCA share the same second parent
+    // (full siblings vs paternal half-siblings لأب vs maternal half-siblings لأم).
+    bool isMaternalHalfOnly = false;
+    bool isPaternalHalfOnly = false;
+    if (upSteps >= 1 && downSteps >= 1) {
+      final branchAId = aPath[lcaIdx + 1];
+      final branchBId = bPath[lcaIdx + 1];
+      final branchA = memberById[branchAId];
+      final branchB = memberById[branchBId];
+      if (branchA != null && branchB != null) {
+        if (lcaIsFemale) {
+          final sameHusband = branchA.motherSpouseId != null &&
+              branchB.motherSpouseId != null &&
+              branchA.motherSpouseId == branchB.motherSpouseId;
+          final diffFathers = branchA.paternalFatherName != null &&
+              branchB.paternalFatherName != null &&
+              branchA.paternalFatherName!.trim() !=
+                  branchB.paternalFatherName!.trim();
+          if (!sameHusband && (lcaMember.spouses.length > 1 || diffFathers)) {
+            isMaternalHalfOnly = true;
+          }
+        } else {
+          if (lcaMember.spouses.length > 1 &&
+              branchA.motherSpouseId != null &&
+              branchB.motherSpouseId != null &&
+              branchA.motherSpouseId != branchB.motherSpouseId) {
+            isPaternalHalfOnly = true;
+          }
+        }
+      }
+    }
+
     final bloodTitle = _describeArabicKinship(
       upSteps: upSteps,
       downSteps: downSteps,
       isToFemale: isToFemale,
+      lcaIsFemale: lcaIsFemale,
+      isMaternalHalfOnly: isMaternalHalfOnly,
+      isPaternalHalfOnly: isPaternalHalfOnly,
     );
     final married = areSpouses(fromId, toId);
     final spouseWord = isToFemale ? 'الزوجة' : 'الزوج';
     final title = married ? '$spouseWord ($bloodTitle)' : bloodTitle;
+    final lcaLabel = lcaIsFemale ? 'الجدة / الأم المشتركة' : 'الجد المشترك الأقرب';
 
     final explanation = married
         ? '${toMember.name} هو/هي ($spouseWord) لـ ${fromMember.name} — كما تربطهما قرابة نسب ($bloodTitle).\n'
-            'الجد المشترك الأقرب: ${lcaMember.displayNameWithTitle} '
+            '$lcaLabel: ${lcaMember.displayNameWithTitle} '
             '(صعود $upSteps ${_stepWord(upSteps)}، نزول $downSteps ${_stepWord(downSteps)}).'
         : '${toMember.name} يُعدّ ($bloodTitle) بالنسبة لـ ${fromMember.name}.\n'
-            'الجد المشترك الأقرب: ${lcaMember.displayNameWithTitle} '
+            '$lcaLabel: ${lcaMember.displayNameWithTitle} '
             '(صعود $upSteps ${_stepWord(upSteps)}، نزول $downSteps ${_stepWord(downSteps)}).';
 
     return KinshipResult(
@@ -507,6 +609,9 @@ class BranchIntelligence {
     required int upSteps,
     required int downSteps,
     required bool isToFemale,
+    bool lcaIsFemale = false,
+    bool isMaternalHalfOnly = false,
+    bool isPaternalHalfOnly = false,
   }) {
     // Direct ancestors (downSteps == 0)
     if (downSteps == 0) {
@@ -528,13 +633,22 @@ class BranchIntelligence {
           : 'حفيد من الجيل $downSteps';
     }
 
-    // Siblings
+    // Siblings — accurately distinguishes full (شقيق), paternal half (لأب), and maternal half (لأم)!
     if (upSteps == 1 && downSteps == 1) {
-      return isToFemale ? 'الأخت' : 'الأخ';
+      if (isMaternalHalfOnly) {
+        return isToFemale ? 'الأخت لأم' : 'الأخ لأم';
+      }
+      if (isPaternalHalfOnly) {
+        return isToFemale ? 'الأخت لأب' : 'الأخ لأب';
+      }
+      return isToFemale ? 'الأخت الشقيقة' : 'الأخ الشقيق';
     }
 
     // Nephews / Nieces (down from sibling)
     if (upSteps == 1 && downSteps == 2) {
+      if (isMaternalHalfOnly) {
+        return isToFemale ? 'ابنة الأخ/الأخت لأم' : 'ابن الأخ/الأخت لأم';
+      }
       return isToFemale ? 'ابنة الأخ/الأخت' : 'ابن الأخ/الأخت';
     }
     if (upSteps == 1 && downSteps == 3) {
@@ -543,6 +657,9 @@ class BranchIntelligence {
 
     // Uncles / Aunts
     if (upSteps == 2 && downSteps == 1) {
+      if (isMaternalHalfOnly) {
+        return isToFemale ? 'العمة لأم' : 'العم لأم';
+      }
       return isToFemale ? 'العمة' : 'العم';
     }
     if (upSteps == 3 && downSteps == 1) {
@@ -554,6 +671,9 @@ class BranchIntelligence {
 
     // First cousins & deeper cousins
     if (upSteps == 2 && downSteps == 2) {
+      if (isMaternalHalfOnly) {
+        return isToFemale ? 'ابنة العم لأم' : 'ابن العم لأم';
+      }
       return isToFemale ? 'ابنة العم/العمة' : 'ابن العم/العمة';
     }
     if (upSteps == 2 && downSteps == 3) {
@@ -568,9 +688,10 @@ class BranchIntelligence {
           : 'ابن عم من الدرجة الثانية';
     }
 
+    final suffix = isMaternalHalfOnly ? ' (من جهة الأم الجامعة)' : '';
     return isToFemale
-        ? 'قريبة من الدرجة ($upSteps↑ / $downSteps↓)'
-        : 'قريب من الدرجة ($upSteps↑ / $downSteps↓)';
+        ? 'قريبة من الدرجة ($upSteps↑ / $downSteps↓)$suffix'
+        : 'قريب من الدرجة ($upSteps↑ / $downSteps↓)$suffix';
   }
 
   TreeStatistics computeStatistics() {

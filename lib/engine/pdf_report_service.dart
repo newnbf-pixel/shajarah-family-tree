@@ -892,11 +892,12 @@ class PdfReportService {
                             : const PdfColor.fromInt(0xFF132A2E),
                       ),
                     ),
-                    if (meta.parentHasMultipleSpouses &&
+                    if ((meta.parentHasMultipleSpouses ||
+                            meta.isMaternalHalfBranch) &&
                         meta.motherName != null &&
                         meta.motherName!.isNotEmpty)
                       pw.Text(
-                        'الأم: ${meta.motherName}',
+                        '${meta.secondParentPrefix}: ${meta.motherName}${meta.isMaternalHalfBranch ? ' (أخ لأم)' : ''}',
                         maxLines: 1,
                         textAlign: pw.TextAlign.center,
                         style: pw.TextStyle(
@@ -941,7 +942,7 @@ class PdfReportService {
     }).toList();
     final details = [
       if (meta?.motherName != null && meta!.motherName!.isNotEmpty)
-        'الأم: ${meta.motherName}',
+        '${meta.secondParentPrefix}: ${meta.motherName}${meta.isMaternalHalfBranch ? ' (أخ لأم)' : ''}',
       if (spouseNames.isNotEmpty) 'الزوج/ة: ${spouseNames.join('، ')}',
       if (m.city != null && m.city!.isNotEmpty) m.city!,
     ].join(' • ');

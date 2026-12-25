@@ -323,6 +323,97 @@ void main() {
     });
   });
 
+  group('Shared Mother / Maternal Half-Sibling Families (إخوة لأم)', () {
+    test('auto-detects shared mother across families, merges preserving paternal lineages, and computes exact sibling kinship', () async {
+      final ctrl = FamilyTreeController();
+      final fam1 = ctrl.createFamily(
+        familyName: 'عائلة آل سعد',
+        rootName: 'خالد',
+        rootFatherName: 'سعد',
+        rootMotherName: 'نورة',
+        initialChildrenNames: ['عمر'],
+      );
+      final fam2 = ctrl.createFamily(
+        familyName: 'عائلة آل منصور',
+        rootName: 'فهد',
+        rootFatherName: 'منصور',
+        rootMotherName: 'نوره', // spelling variation (ة vs ه) should still match!
+        initialChildrenNames: ['ماجد'],
+      );
+
+      // Should auto-detect 1 SharedMotherMatchGroup uniting both families!
+      expect(ctrl.sharedMotherMatchGroups.length, 1);
+      expect(ctrl.sharedMotherMatchGroups.first.familyIds.length, 2);
+      expect(ctrl.hasSmartLinkSuggestions, isTrue);
+
+      // Merge under Shared Mother (نورة)
+      final unified = ctrl.linkOrMergeFamilies(
+        familyIds: [fam1.id, fam2.id],
+        strategy: FamilyMergeStrategy.uniteUnderSharedMother,
+        unifiedFamilyName: 'شجرة أبناء نورة (إخوة لأم)',
+        newSharedRootName: 'نورة',
+        fatherNamesByFamilyId: {
+          fam1.id: 'سعد',
+          fam2.id: 'منصور',
+        },
+        keepOriginalFamilies: false,
+      );
+
+      expect(unified, isNotNull);
+      final root = unified!.rootMember!;
+      expect(root.gender, Gender.female);
+      expect(root.spouses.length, 2); // 2 distinct husbands: سعد & منصور
+
+      final khalid = unified.members.firstWhere((m) => m.name == 'خالد');
+      final fahad = unified.members.firstWhere((m) => m.name == 'فهد');
+      final omar = unified.members.firstWhere((m) => m.name == 'عمر');
+      final majed = unified.members.firstWhere((m) => m.name == 'ماجد');
+
+      // Authentic Arabic paternal lineage MUST attribute to each father, NOT the mother!
+      expect(ctrl.intel.metaById[khalid.id]?.fullPaternalLineage, 'خالد بن سعد');
+      expect(ctrl.intel.metaById[fahad.id]?.fullPaternalLineage, 'فهد بن منصور');
+      expect(ctrl.intel.metaById[omar.id]?.fullPaternalLineage, 'عمر بن خالد بن سعد');
+      expect(ctrl.intel.metaById[majed.id]?.fullPaternalLineage, 'ماجد بن فهد بن منصور');
+
+      // Maternal half-branch flags and secondParentPrefix = 'الأب'
+      expect(ctrl.intel.metaById[khalid.id]?.isMaternalHalfBranch, isTrue);
+      expect(ctrl.intel.metaById[khalid.id]?.secondParentPrefix, 'الأب');
+      expect(ctrl.intel.metaById[khalid.id]?.motherName, 'سعد');
+      expect(ctrl.intel.metaById[fahad.id]?.motherName, 'منصور');
+
+      // Kinship: خالد <-> فهد MUST be "الأخ لأم" (Maternal Half-Brother)!
+      final halfBros = ctrl.intel.computeKinship(khalid.id, fahad.id)!;
+      expect(halfBros.relationshipTitle, 'الأخ لأم');
+      expect(halfBros.detailedExplanation, contains('الجدة / الأم المشتركة'));
+
+      // Kinship: عمر <-> ماجد MUST be "ابن العم لأم"!
+      final maternalCousins = ctrl.intel.computeKinship(omar.id, majed.id)!;
+      expect(maternalCousins.relationshipTitle, 'ابن العم لأم');
+
+      // Also verify PDF generation succeeds cleanly for a Shared Mother tree!
+      final pdfBytes = await PdfReportService.buildFamilyTreeReportPdf(
+        intel: ctrl.intel,
+        pageFormat: PdfPageFormat.a4,
+      );
+      expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+    });
+
+    test('distinguishes paternal half-brothers (أخ لأب) vs full brothers (أخ شقيق)', () {
+      final ctrl = FamilyTreeController();
+      ctrl.createFamily(familyName: 'آل راشد', rootName: 'راشد');
+      final rootId = ctrl.document.rootId;
+      final w1 = ctrl.addSpouse(memberId: rootId, spouseName: 'نورة')!;
+      final w2 = ctrl.addSpouse(memberId: rootId, spouseName: 'حصة')!;
+
+      final a = ctrl.addChild(parentId: rootId, name: 'أحمد', gender: Gender.male, motherSpouseId: w1.id);
+      final b = ctrl.addChild(parentId: rootId, name: 'سعد', gender: Gender.male, motherSpouseId: w1.id);
+      final c = ctrl.addChild(parentId: rootId, name: 'بدر', gender: Gender.male, motherSpouseId: w2.id);
+
+      expect(ctrl.intel.computeKinship(a.id, b.id)?.relationshipTitle, 'الأخ الشقيق');
+      expect(ctrl.intel.computeKinship(a.id, c.id)?.relationshipTitle, 'الأخ لأب');
+    });
+  });
+
   testWidgets('ShajarahApp launches cleanly with empty state and zero preloaded data', (tester) async {
     final controller = FamilyTreeController();
     await tester.pumpWidget(ShajarahApp(controller: controller));

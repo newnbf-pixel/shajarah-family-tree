@@ -331,7 +331,9 @@ class MemberDetailSheet extends StatelessWidget {
                                 ),
                                 subtitle: Text(
                                   parent.gender == Gender.female
-                                      ? 'الأم'
+                                      ? (meta.isMaternalHalfBranch
+                                          ? 'الأم الجامعة (إخوة لأم)'
+                                          : 'الأم')
                                       : 'الأب',
                                 ),
                                 trailing:
@@ -376,8 +378,10 @@ class MemberDetailSheet extends StatelessWidget {
                               ),
                               subtitle: Text(
                                 meta.motherLinkedMemberId != null
-                                    ? 'الأم • من نفس العائلة (اضغط للانتقال)'
-                                    : 'الأم',
+                                    ? '${meta.secondParentPrefix} • من نفس العائلة (اضغط للانتقال)'
+                                    : (meta.isMaternalHalfBranch
+                                        ? 'الأب (يُحفظ النسب لأبيه — أخ لأم)'
+                                        : meta.secondParentPrefix),
                               ),
                               trailing: meta.motherLinkedMemberId != null
                                   ? const Icon(Icons.chevron_left_rounded)
@@ -672,7 +676,7 @@ class MemberDetailSheet extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'أبناء الزوجة: $spName (${kids.length})',
+                  '${father.gender == Gender.female ? 'أبناء الزوج' : 'أبناء الزوجة'}: $spName (${kids.length})',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,

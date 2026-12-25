@@ -23,6 +23,7 @@ class FamilyTreeController extends ChangeNotifier {
   String? _activeFamilyId;
   BranchIntelligence _intel = BranchIntelligence(document: _emptyDoc);
   List<RootMatchGroup> _rootMatchGroups = const [];
+  List<SharedMotherMatchGroup> _sharedMotherMatchGroups = const [];
   List<MemberRootLinkSuggestion> _crossFamilyMatches = const [];
 
   BranchColorMode _colorMode = BranchColorMode.byBranch;
@@ -57,9 +58,13 @@ class FamilyTreeController extends ChangeNotifier {
 
   BranchIntelligence get intel => _intel;
   List<RootMatchGroup> get rootMatchGroups => _rootMatchGroups;
+  List<SharedMotherMatchGroup> get sharedMotherMatchGroups =>
+      _sharedMotherMatchGroups;
   List<MemberRootLinkSuggestion> get crossFamilyMatches => _crossFamilyMatches;
   bool get hasSmartLinkSuggestions =>
-      _rootMatchGroups.isNotEmpty || _crossFamilyMatches.isNotEmpty;
+      _rootMatchGroups.isNotEmpty ||
+      _sharedMotherMatchGroups.isNotEmpty ||
+      _crossFamilyMatches.isNotEmpty;
 
   BranchColorMode get colorMode => _colorMode;
   TreeViewMode get viewMode => _viewMode;
@@ -145,6 +150,8 @@ class FamilyTreeController extends ChangeNotifier {
 
     _intel = BranchIntelligence(document: document);
     _rootMatchGroups = FamilyLinkerEngine.findMatchingRootGroups(_families);
+    _sharedMotherMatchGroups =
+        FamilyLinkerEngine.findMatchingMotherGroups(_families);
     _crossFamilyMatches =
         FamilyLinkerEngine.findCrossFamilyAncestorMatches(_families);
 
@@ -209,6 +216,8 @@ class FamilyTreeController extends ChangeNotifier {
     required String familyName,
     required String rootName,
     String? rootTitle,
+    String? rootFatherName,
+    String? rootMotherName,
     Gender rootGender = Gender.male,
     int? rootBirthYear,
     bool rootIsDeceased = false,
@@ -226,6 +235,8 @@ class FamilyTreeController extends ChangeNotifier {
       id: rootId,
       name: rootName.trim(),
       title: _cleanOptional(rootTitle),
+      paternalFatherName: _cleanOptional(rootFatherName),
+      knownMotherName: _cleanOptional(rootMotherName),
       gender: rootGender,
       birthYear: rootBirthYear,
       isDeceased: rootIsDeceased,
@@ -297,7 +308,8 @@ class FamilyTreeController extends ChangeNotifier {
     _persist();
   }
 
-  /// Links or merges 2+ families into one unified tree (when roots match or under a common ancestor).
+  /// Links or merges 2+ families into one unified tree (matching root, shared higher ancestor,
+  /// shared mother for maternal half-siblings, or attaching under a member).
   FamilyTreeDocument? linkOrMergeFamilies({
     required List<String> familyIds,
     required FamilyMergeStrategy strategy,
@@ -306,6 +318,7 @@ class FamilyTreeController extends ChangeNotifier {
     Gender newSharedRootGender = Gender.male,
     String? newSharedRootTitle,
     String? targetMemberIdInFirstFamily,
+    Map<String, String> fatherNamesByFamilyId = const {},
     bool keepOriginalFamilies = false,
   }) {
     final selected = <FamilyTreeDocument>[];
@@ -324,6 +337,7 @@ class FamilyTreeController extends ChangeNotifier {
       newSharedRootGender: newSharedRootGender,
       newSharedRootTitle: newSharedRootTitle,
       targetMemberIdInFirstFamily: targetMemberIdInFirstFamily,
+      fatherNamesByFamilyId: fatherNamesByFamilyId,
       idCounter: () => ++_idSeq,
     );
 
