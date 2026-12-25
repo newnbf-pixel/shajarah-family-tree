@@ -213,15 +213,15 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.92,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 42,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.35),
@@ -234,7 +234,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                 children: [
                   const Icon(
                     Icons.link_rounded,
-                    color: Color(0xFF0D9488),
+                    color: Color(0xFF1B4332),
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
@@ -295,10 +295,10 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                           });
                         },
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: _selectedIds.contains(fam.id)
-                                ? const Color(0xFF0D9488)
+                                ? const Color(0xFF1B4332)
                                 : Colors.grey.withValues(alpha: 0.25),
                           ),
                         ),
@@ -323,14 +323,14 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0D9488).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                        color: const Color(0xFF1B4332).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
                           const Icon(
                             Icons.verified_rounded,
-                            color: Color(0xFF0D9488),
+                            color: Color(0xFF1B4332),
                             size: 19,
                           ),
                           const SizedBox(width: 8),
@@ -352,13 +352,13 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: Colors.pink.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.favorite_rounded,
-                            color: Colors.pink.shade400,
+                            color: const Color(0xFF9F3A56),
                             size: 19,
                           ),
                           const SizedBox(width: 8),
@@ -386,7 +386,7 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                     selected:
                         _strategy == FamilyMergeStrategy.uniteUnderSharedMother,
                     icon: Icons.favorite_rounded,
-                    accentColor: Colors.pink.shade400,
+                    accentColor: const Color(0xFF9F3A56),
                     title: 'ربط عبر أم واحدة جامعة (إخوة لأم — آباء مختلفون)',
                     subtitle:
                         'يربط مؤسسي عائلتين أو أكثر كإخوة من جهة الأم فقط، مع حفظ نسب واسم أب كل عائلة بشكل مستقل.',
@@ -457,10 +457,10 @@ class _LinkFamiliesSheetState extends State<LinkFamiliesSheet> {
                       decoration: BoxDecoration(
                         color: isDark
                             ? const Color(0xFF21262D)
-                            : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(14),
+                            : const Color(0xFFF5F6F3),
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: Colors.pink.shade400.withValues(alpha: 0.3),
+                          color: const Color(0xFF9F3A56).withValues(alpha: 0.3),
                         ),
                       ),
                       child: Column(
@@ -574,7 +574,7 @@ class _StrategyOptionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.accentColor = const Color(0xFF0D9488),
+    this.accentColor = const Color(0xFF1B4332),
   });
 
   final bool selected;
@@ -589,14 +589,14 @@ class _StrategyOptionTile extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected
               ? accentColor.withValues(alpha: isDark ? 0.18 : 0.08)
-              : (isDark ? const Color(0xFF21262D) : const Color(0xFFF8FAFC)),
-          borderRadius: BorderRadius.circular(14),
+              : (isDark ? const Color(0xFF21262D) : const Color(0xFFF5F6F3)),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected
                 ? accentColor

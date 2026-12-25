@@ -72,6 +72,45 @@ enum TreeViewMode {
   }
 }
 
+/// Visual chart style for exported PDF family tree diagrams.
+enum PdfTreeStyle {
+  rectangular,
+  botanicalLeaves;
+
+  String get arabicLabel {
+    switch (this) {
+      case PdfTreeStyle.rectangular:
+        return 'شجرة مستطيلات (عادية)';
+      case PdfTreeStyle.botanicalLeaves:
+        return 'شجرة أوراق شجر (نباتية)';
+    }
+  }
+
+  String get shortLabel {
+    switch (this) {
+      case PdfTreeStyle.rectangular:
+        return 'مستطيلات';
+      case PdfTreeStyle.botanicalLeaves:
+        return 'أوراق شجر';
+    }
+  }
+
+  String get arabicDescription {
+    switch (this) {
+      case PdfTreeStyle.rectangular:
+        return 'بطاقات مستطيلة منظمة وخطوط نسب هندسية';
+      case PdfTreeStyle.botanicalLeaves:
+        return 'جذع وأغصان وأوراق شجر طبيعية تحمل الأسماء';
+    }
+  }
+
+  static PdfTreeStyle fromString(String? value) {
+    return value == 'botanicalLeaves'
+        ? PdfTreeStyle.botanicalLeaves
+        : PdfTreeStyle.rectangular;
+  }
+}
+
 class SpouseInfo {
   const SpouseInfo({
     required this.id,

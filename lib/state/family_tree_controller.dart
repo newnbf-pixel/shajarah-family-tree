@@ -11,6 +11,7 @@ import '../models/family_models.dart';
 class FamilyTreeController extends ChangeNotifier {
   static const String _workspaceStorageKey = 'shajarah_workspace_v2';
   static const String _darkModeKey = 'shajarah_dark_mode_v2';
+  static const String _pdfTreeStyleKey = 'shajarah_pdf_tree_style_v1';
 
   static const FamilyTreeDocument _emptyDoc = FamilyTreeDocument(
     id: '_empty',
@@ -28,6 +29,7 @@ class FamilyTreeController extends ChangeNotifier {
 
   BranchColorMode _colorMode = BranchColorMode.byBranch;
   TreeViewMode _viewMode = TreeViewMode.verticalTree;
+  PdfTreeStyle _pdfTreeStyle = PdfTreeStyle.rectangular;
   bool _isDarkMode = false;
   bool _showMarriageArcs = true;
   bool _isInitialized = false;
@@ -68,6 +70,7 @@ class FamilyTreeController extends ChangeNotifier {
 
   BranchColorMode get colorMode => _colorMode;
   TreeViewMode get viewMode => _viewMode;
+  PdfTreeStyle get pdfTreeStyle => _pdfTreeStyle;
   bool get isDarkMode => _isDarkMode;
   bool get showMarriageArcs => _showMarriageArcs;
   bool get isInitialized => _isInitialized;
@@ -110,6 +113,7 @@ class FamilyTreeController extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _isDarkMode = prefs.getBool(_darkModeKey) ?? false;
+      _pdfTreeStyle = PdfTreeStyle.fromString(prefs.getString(_pdfTreeStyleKey));
       final savedJson = prefs.getString(_workspaceStorageKey);
       if (savedJson != null && savedJson.trim().isNotEmpty) {
         final decoded = jsonDecode(savedJson);
@@ -196,6 +200,7 @@ class FamilyTreeController extends ChangeNotifier {
       };
       await prefs.setString(_workspaceStorageKey, jsonEncode(payload));
       await prefs.setBool(_darkModeKey, _isDarkMode);
+      await prefs.setString(_pdfTreeStyleKey, _pdfTreeStyle.name);
     } catch (_) {
       // Ignore persistence errors in test environments.
     }
@@ -370,6 +375,13 @@ class FamilyTreeController extends ChangeNotifier {
     if (_viewMode == mode) return;
     _viewMode = mode;
     notifyListeners();
+  }
+
+  void setPdfTreeStyle(PdfTreeStyle style) {
+    if (_pdfTreeStyle == style) return;
+    _pdfTreeStyle = style;
+    notifyListeners();
+    _persist();
   }
 
   void toggleDarkMode() {

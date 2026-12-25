@@ -116,16 +116,16 @@ class MemberDetailSheet extends StatelessWidget {
           builder: (context, scrollController) {
             return Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161B22) : const Color(0xFFF8FAFC),
+                color: isDark ? const Color(0xFF181D1B) : const Color(0xFFF5F6F3),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
+                  top: Radius.circular(16),
                 ),
               ),
               child: Column(
                 children: [
                   const SizedBox(height: 10),
                   Container(
-                    width: 44,
+                    width: 36,
                     height: 4,
                     decoration: BoxDecoration(
                       color: Colors.grey.withValues(alpha: 0.35),
@@ -141,8 +141,8 @@ class MemberDetailSheet extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1F2630) : Colors.white,
-                            borderRadius: BorderRadius.circular(18),
+                            color: isDark ? const Color(0xFF1F2522) : Colors.white,
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: accent.withValues(alpha: 0.35),
                             ),
@@ -239,7 +239,7 @@ class MemberDetailSheet extends StatelessWidget {
                                             '${meta.motherLinkedFamilyName != null ? ' (${meta.motherLinkedFamilyName})' : ''}'
                                             '${meta.motherLinkedMemberId != null ? ' ↗' : ''}',
                                         color: meta.motherBadgeColor ??
-                                            Colors.pink.shade400,
+                                            const Color(0xFF9F3A56),
                                       ),
                                     ),
                                   if (member.lifespanText.isNotEmpty)
@@ -300,7 +300,7 @@ class MemberDetailSheet extends StatelessWidget {
                                 icon: Icon(
                                   Icons.family_restroom_rounded,
                                   size: 18,
-                                  color: Colors.pink.shade400,
+                                  color: const Color(0xFF9F3A56),
                                 ),
                                 label: Text(
                                   meta.motherName == null
@@ -354,7 +354,7 @@ class MemberDetailSheet extends StatelessWidget {
                                 icon: Icon(
                                   Icons.favorite_rounded,
                                   size: 17,
-                                  color: Colors.pink.shade400,
+                                  color: const Color(0xFF9F3A56),
                                 ),
                                 label: Text(
                                   member.gender == Gender.female
@@ -378,9 +378,9 @@ class MemberDetailSheet extends StatelessWidget {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF1F2630)
+                                  ? const Color(0xFF1F2522)
                                   : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               member.notes!,
@@ -404,10 +404,10 @@ class MemberDetailSheet extends StatelessWidget {
                               child: ListTile(
                                 dense: true,
                                 tileColor: isDark
-                                    ? const Color(0xFF1F2630)
+                                    ? const Color(0xFF1F2522)
                                     : Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 leading: CircleAvatar(
                                   radius: 17,
@@ -444,25 +444,25 @@ class MemberDetailSheet extends StatelessWidget {
                             ListTile(
                               dense: true,
                               tileColor: isDark
-                                  ? const Color(0xFF1F2630)
+                                  ? const Color(0xFF1F2522)
                                   : Colors.white,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                                 side: BorderSide(
                                   color: (meta.motherBadgeColor ??
-                                          Colors.pink.shade400)
+                                          const Color(0xFF9F3A56))
                                       .withValues(alpha: 0.35),
                                 ),
                               ),
                               leading: CircleAvatar(
                                 radius: 17,
                                 backgroundColor: (meta.motherBadgeColor ??
-                                        Colors.pink.shade400)
+                                        const Color(0xFF9F3A56))
                                     .withValues(alpha: 0.16),
                                 child: Icon(
                                   Icons.favorite_rounded,
                                   color: meta.motherBadgeColor ??
-                                      Colors.pink.shade400,
+                                      const Color(0xFF9F3A56),
                                   size: 17,
                                 ),
                               ),
@@ -535,13 +535,13 @@ class MemberDetailSheet extends StatelessWidget {
                                 : (sp.isFromSameFamily ? 'من نفس العائلة' : null);
                             final badgeColor = sp.isCrossFamily
                                 ? const Color(0xFF2563EB)
-                                : const Color(0xFF0D9488);
+                                : const Color(0xFF1B4332);
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 7),
                               child: ListTile(
                                 dense: true,
                                 tileColor: isDark
-                                    ? const Color(0xFF1F2630)
+                                    ? const Color(0xFF1F2522)
                                     : Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(13),
@@ -733,10 +733,10 @@ class MemberDetailSheet extends StatelessWidget {
                               child: ListTile(
                                 dense: true,
                                 tileColor: isDark
-                                    ? const Color(0xFF1F2630)
+                                    ? const Color(0xFF1F2522)
                                     : Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(10),
                                   side: BorderSide(
                                     color: const Color(0xFF2563EB)
                                         .withValues(alpha: 0.28),
@@ -824,7 +824,7 @@ class MemberDetailSheet extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: spColor.withValues(alpha: isDark ? 0.12 : 0.05),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: spColor.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -915,7 +915,7 @@ class MemberDetailSheet extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
       ),
       child: Column(
@@ -960,9 +960,9 @@ class MemberDetailSheet extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: ListTile(
         dense: true,
-        tileColor: isDark ? const Color(0xFF1F2630) : Colors.white,
+        tileColor: isDark ? const Color(0xFF1F2522) : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(color: kidColor.withValues(alpha: 0.22)),
         ),
         leading: CircleAvatar(
@@ -993,7 +993,7 @@ class MemberDetailSheet extends StatelessWidget {
                 icon: Icon(
                   Icons.swap_horiz_rounded,
                   size: 19,
-                  color: Colors.pink.shade400,
+                  color: const Color(0xFF9F3A56),
                 ),
                 onPressed: () =>
                     _showQuickAssignMotherDialog(context, father, kid),
@@ -1043,7 +1043,7 @@ class MemberDetailSheet extends StatelessWidget {
                 ),
                 title: Text(controller.intel.resolveSpouseName(sp)),
                 trailing: child.motherSpouseId == sp.id
-                    ? const Icon(Icons.check_rounded, color: Color(0xFF0D9488))
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF1B4332))
                     : null,
                 onTap: () {
                   controller.assignChildMother(
@@ -1111,7 +1111,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 17, color: const Color(0xFF0D9488)),
+        Icon(icon, size: 17, color: const Color(0xFF1B4332)),
         const SizedBox(width: 6),
         Expanded(
           child: Text(

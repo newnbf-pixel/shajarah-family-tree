@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import '../engine/pdf_report_service.dart';
 import '../models/family_models.dart';
 import '../state/family_tree_controller.dart';
+import '../theme/app_theme.dart';
 
 class PdfPreviewScreen extends StatefulWidget {
   const PdfPreviewScreen({
@@ -26,15 +27,23 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
   bool _includeVisualTree = true;
   bool _includeDirectoryTable = true;
   bool _onlyFocusedBranch = false;
+  late PdfTreeStyle _treeStyle;
 
   @override
   void initState() {
     super.initState();
     _onlyFocusedBranch = widget.controller.focusedBranchAnchorId != null;
+    _treeStyle = widget.controller.pdfTreeStyle;
+  }
+
+  void _selectTreeStyle(PdfTreeStyle style) {
+    setState(() => _treeStyle = style);
+    widget.controller.setPdfTreeStyle(style);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isKinship = widget.kinshipCertificate != null;
     final hasFocusedBranch = widget.controller.focusedBranchAnchorId != null;
     final fileName = isKinship
@@ -54,39 +63,75 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
           if (!isKinship)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF17262B)
-                  : const Color(0xFFEEE9DC),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface(isDark),
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppColors.border(isDark),
+                    width: AppSizes.strokeHairline,
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FilterChip(
-                    label: const Text('الرسم الشجري'),
-                    selected: _includeVisualTree,
-                    onSelected: (v) => setState(() => _includeVisualTree = v),
-                  ),
-                  FilterChip(
-                    label: const Text('سجل الأنساب الكامل'),
-                    selected: _includeDirectoryTable,
-                    onSelected: (v) =>
-                        setState(() => _includeDirectoryTable = v),
-                  ),
-                  if (hasFocusedBranch)
-                    FilterChip(
-                      label: const Text('الفرع المحدد فقط'),
-                      selected: _onlyFocusedBranch,
-                      onSelected: (v) =>
-                          setState(() => _onlyFocusedBranch = v),
+                  // Direct live switcher: Rectangular vs Botanical Leaves PDF diagram
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<PdfTreeStyle>(
+                      segments: const [
+                        ButtonSegment(
+                          value: PdfTreeStyle.rectangular,
+                          icon: Icon(Icons.view_quilt_outlined, size: 17),
+                          label: Text('شجرة مستطيلات'),
+                        ),
+                        ButtonSegment(
+                          value: PdfTreeStyle.botanicalLeaves,
+                          icon: Icon(Icons.eco_outlined, size: 17),
+                          label: Text('أوراق شجر (نباتية)'),
+                        ),
+                      ],
+                      selected: {_treeStyle},
+                      onSelectionChanged: (s) => _selectTreeStyle(s.first),
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      FilterChip(
+                        label: const Text('الرسم الشجري'),
+                        selected: _includeVisualTree,
+                        onSelected: (v) =>
+                            setState(() => _includeVisualTree = v),
+                      ),
+                      FilterChip(
+                        label: const Text('سجل الأنساب الكامل'),
+                        selected: _includeDirectoryTable,
+                        onSelected: (v) =>
+                            setState(() => _includeDirectoryTable = v),
+                      ),
+                      if (hasFocusedBranch)
+                        FilterChip(
+                          label: const Text('الفرع المحدد فقط'),
+                          selected: _onlyFocusedBranch,
+                          onSelected: (v) =>
+                              setState(() => _onlyFocusedBranch = v),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
           Expanded(
             child: PdfPreview(
               key: ValueKey(
-                '$isKinship-$_includeVisualTree-$_includeDirectoryTable-$_onlyFocusedBranch',
+                '$isKinship-$_includeVisualTree-$_includeDirectoryTable-$_onlyFocusedBranch-${_treeStyle.name}',
               ),
               pdfFileName: fileName,
               initialPageFormat: PdfPageFormat.a4,
@@ -99,7 +144,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     CircularProgressIndicator(),
-                    SizedBox(height: 12),
+                    SizedBox(height: AppSpacing.md),
                     Text('جاري تجهيز ملف PDF للطباعة...'),
                   ],
                 ),
@@ -122,6 +167,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                         ? widget.controller.focusedBranchAnchorId
                         : null,
                     colorMode: widget.controller.colorMode,
+                    treeStyle: _treeStyle,
                   ),
                 );
               },

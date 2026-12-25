@@ -78,17 +78,17 @@ class TreeLayoutResult {
 /// - Vertical top-to-bottom pedigree (with Arabic RTL sibling ordering: eldest on right)
 /// - Horizontal right-to-left pedigree (root on right, expanding generations leftward)
 class TreeLayoutEngine {
-  static const double cardWidth = 176.0;
+  static const double cardWidth = 184.0;
   static const double cardHeight = 96.0;
   static const double horizontalSiblingGap = 24.0;
-  static const double verticalLevelGap = 68.0;
+  static const double verticalLevelGap = 64.0;
 
-  static const double horizontalCardWidth = 188.0;
+  static const double horizontalCardWidth = 192.0;
   static const double horizontalCardHeight = 88.0;
-  static const double horizontalLevelGap = 78.0;
-  static const double verticalSiblingGap = 22.0;
+  static const double horizontalLevelGap = 72.0;
+  static const double verticalSiblingGap = 24.0;
 
-  static const double canvasPadding = 140.0;
+  static const double canvasPadding = 128.0;
 
   static TreeLayoutResult compute({
     required BranchIntelligence intel,

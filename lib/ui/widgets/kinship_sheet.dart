@@ -52,14 +52,14 @@ class _KinshipSheetState extends State<KinshipSheet> {
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF152226) : const Color(0xFFFAF8F3),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 10),
           Container(
-            width: 44,
+            width: 36,
             height: 4.5,
             decoration: BoxDecoration(
               color: Colors.grey.withValues(alpha: 0.4),
@@ -135,7 +135,7 @@ class _KinshipSheetState extends State<KinshipSheet> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1D2D32) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: const Color(0xFFC6933A),
                         width: 1.5,

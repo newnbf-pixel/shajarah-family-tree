@@ -31,14 +31,14 @@ class BranchManagerSheet extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF152226) : const Color(0xFFFAF8F3),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
+                  top: Radius.circular(16),
                 ),
               ),
               child: Column(
                 children: [
                   const SizedBox(height: 10),
                   Container(
-                    width: 44,
+                    width: 36,
                     height: 4.5,
                     decoration: BoxDecoration(
                       color: Colors.grey.withValues(alpha: 0.4),
@@ -107,7 +107,7 @@ class BranchManagerSheet extends StatelessWidget {
                                   color: isDark
                                       ? const Color(0xFF1D2D32)
                                       : Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
                                     color: isFocused
                                         ? b.color
@@ -121,11 +121,11 @@ class BranchManagerSheet extends StatelessWidget {
                                     vertical: 8,
                                   ),
                                   leading: Container(
-                                    width: 44,
+                                    width: 36,
                                     height: 44,
                                     decoration: BoxDecoration(
                                       color: b.color,
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                     alignment: Alignment.center,
                                     child: Text(

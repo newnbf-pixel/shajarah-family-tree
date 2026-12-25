@@ -35,13 +35,13 @@ class _SearchSheetState extends State<SearchSheet> {
       height: MediaQuery.of(context).size.height * 0.78,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF152226) : const Color(0xFFFAF8F3),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Column(
         children: [
           const SizedBox(height: 10),
           Container(
-            width: 44,
+            width: 36,
             height: 4.5,
             decoration: BoxDecoration(
               color: Colors.grey.withValues(alpha: 0.4),

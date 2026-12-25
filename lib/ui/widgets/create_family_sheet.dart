@@ -133,15 +133,15 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.90,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 42,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.35),
@@ -232,18 +232,18 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
                       Container(
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0D9488).withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(12),
+                          color: const Color(0xFF1B4332).withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: const Color(0xFF0D9488)
+                            color: const Color(0xFF1B4332)
                                 .withValues(alpha: 0.35),
                           ),
                         ),
                         child: Row(
                           children: [
                             const Icon(
-                              Icons.auto_awesome_rounded,
-                              color: Color(0xFF0D9488),
+                              Icons.info_outline_rounded,
+                              color: Color(0xFF1B4332),
                               size: 20,
                             ),
                             const SizedBox(width: 8),
@@ -294,16 +294,16 @@ class _CreateFamilySheetState extends State<CreateFamilySheet> {
                         padding: const EdgeInsets.all(11),
                         decoration: BoxDecoration(
                           color: Colors.pink.withValues(alpha: 0.09),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: Colors.pink.shade400.withValues(alpha: 0.4),
+                            color: const Color(0xFF9F3A56).withValues(alpha: 0.4),
                           ),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.favorite_rounded,
-                              color: Colors.pink.shade400,
+                              color: const Color(0xFF9F3A56),
                               size: 19,
                             ),
                             const SizedBox(width: 8),

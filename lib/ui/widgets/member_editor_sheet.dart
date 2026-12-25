@@ -229,14 +229,14 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
         ),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF152226) : const Color(0xFFFAF8F3),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 44,
+              width: 36,
               height: 4.5,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.4),
@@ -411,7 +411,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                           color: isDark
                               ? const Color(0xFF1C2D33)
                               : const Color(0xFFF1ECE0),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +484,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                                         ),
                                       ),
                                       child: const Icon(
-                                        Icons.auto_awesome_rounded,
+                                        Icons.info_outline_rounded,
                                         size: 16,
                                       ),
                                     ),
@@ -574,11 +574,11 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
+        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF5F6F3),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: parentSpouses.length > 1
-              ? Colors.pink.shade400.withValues(alpha: 0.45)
+              ? const Color(0xFF9F3A56).withValues(alpha: 0.45)
               : Colors.grey.withValues(alpha: 0.2),
         ),
       ),
@@ -590,7 +590,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
               Icon(
                 Icons.favorite_rounded,
                 size: 16,
-                color: Colors.pink.shade400,
+                color: const Color(0xFF9F3A56),
               ),
               const SizedBox(width: 6),
               Expanded(

@@ -4,6 +4,7 @@ import '../../engine/branch_intelligence.dart';
 import '../../engine/family_linker_engine.dart';
 import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
+import '../../theme/app_theme.dart';
 
 class FamiliesHubTab extends StatelessWidget {
   const FamiliesHubTab({
@@ -36,71 +37,65 @@ class FamiliesHubTab extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final families = controller.families;
 
-    // Clean, calm empty state on first launch (NO fake preloaded data!)
     if (families.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0D9488).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.account_tree_rounded,
-                  size: 44,
-                  color: Color(0xFF0D9488),
-                ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'ابدأ ببناء شجرة عائلتك',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'أنشئ عائلة جديدة ووسّعها تدريجياً لتتحول إلى شجرة كاملة، أو أنشئ عدة عوائل واربطها عند تشابه الجذر أو عبر أم واحدة جامعة (إخوة لأم).',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
-                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: onCreateFamily,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('إنشاء عائلة جديدة'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: onImportBackup,
-                  icon: const Icon(Icons.download_rounded, size: 19),
-                  label: const Text('استيراد نسخة احتياطية (JSON)'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface(isDark),
+                      borderRadius: AppRadius.mdAll,
+                      border: Border.all(
+                        color: AppColors.border(isDark),
+                        width: AppSizes.strokeHairline,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.account_tree_outlined,
+                      size: 30,
+                      color: AppColors.brand(isDark),
                     ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.xl),
+                Text(
+                  'ابدأ ببناء شجرة عائلتك',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.titleLg.copyWith(
+                    color: AppColors.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'أنشئ عائلة جديدة ووسّعها تدريجياً إلى شجرة كاملة، أو اربط عدة عوائل عند تشابه الجذر أو عبر أم مشتركة.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyRegular.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed: onCreateFamily,
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('إنشاء عائلة جديدة'),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                OutlinedButton.icon(
+                  onPressed: onImportBackup,
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: const Text('استيراد نسخة احتياطية (JSON)'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -111,257 +106,124 @@ class FamiliesHubTab extends StatelessWidget {
     final crossMatches = controller.crossFamilyMatches;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+      padding: AppSpacing.pageWithFab,
       children: [
-        // Top action row
+        // Uniform primary actions row
         Row(
           children: [
             Expanded(
               child: FilledButton.icon(
                 onPressed: onCreateFamily,
-                icon: const Icon(Icons.add_rounded, size: 19),
+                icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text('عائلة جديدة'),
               ),
             ),
             if (families.length >= 2) ...[
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => onLinkFamilies(),
-                  icon: const Icon(Icons.link_rounded, size: 19),
+                  icon: const Icon(Icons.link_rounded, size: 18),
                   label: const Text('ربط عوائل'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                 ),
               ),
             ],
           ],
         ),
 
-        // Dedicated 1-tap shortcut for linking families via ONE Mother (إخوة لأم)!
         if (families.length >= 2) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
           SizedBox(
             width: double.infinity,
-            child: FilledButton.tonalIcon(
+            child: OutlinedButton.icon(
               onPressed: () => onLinkByMother(),
-              style: FilledButton.styleFrom(
-                backgroundColor:
-                    Colors.pink.shade400.withValues(alpha: isDark ? 0.22 : 0.11),
-                foregroundColor:
-                    isDark ? Colors.pink.shade200 : Colors.pink.shade700,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+              icon: Icon(
+                Icons.diversity_3_outlined,
+                size: 18,
+                color: AppColors.rose,
               ),
-              icon: const Icon(Icons.favorite_rounded, size: 18),
-              label: const Text(
-                'ربط عوائل بأم واحدة (إخوة لأم)',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
+              label: const Text('ربط عوائل بأم واحدة (إخوة لأم)'),
             ),
           ),
         ],
 
-        // Smart Shared-Mother Match Banner(s) — Maternal Half-Siblings (إخوة لأم)!
+        // Structured architectural suggestion notices (no gradients, no sparkles)
         for (final mGroup in motherMatches) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.pink.shade400.withValues(alpha: isDark ? 0.24 : 0.11),
-                  const Color(0xFFC28E2C)
-                      .withValues(alpha: isDark ? 0.16 : 0.07),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.pink.shade400.withValues(alpha: 0.45),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.favorite_rounded,
-                      color: Colors.pink.shade400,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'أم مشتركة «${mGroup.displayMotherName}» (إخوة لأم)',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'تشترك ${mGroup.familyIds.length} عوائل (${mGroup.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في أم واحدة. اضغط للربط المباشر بضغطة واحدة.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.pink.shade400,
-                    ),
-                    onPressed: () => onLinkByMother(
-                      preselectedFamilyIds: mGroup.familyIds,
-                      initialMotherName: mGroup.displayMotherName,
-                    ),
-                    icon: const Icon(Icons.link_rounded, size: 18),
-                    label: const Text('ربط سريع بالأم الآن'),
-                  ),
-                ),
-              ],
+          const SizedBox(height: AppSpacing.lg),
+          _NoticeCard(
+            accentColor: AppColors.rose,
+            title: 'أم مشتركة: ${mGroup.displayMotherName}',
+            body:
+                'تشترك ${mGroup.familyIds.length} عوائل (${mGroup.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في أم واحدة.',
+            actionLabel: 'ربط بالأم',
+            onAction: () => onLinkByMother(
+              preselectedFamilyIds: mGroup.familyIds,
+              initialMotherName: mGroup.displayMotherName,
             ),
           ),
         ],
 
-        // Smart Root-Name Match Suggestion Banner(s)
         for (final group in rootMatches) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  const Color(0xFF0D9488).withValues(alpha: isDark ? 0.25 : 0.12),
-                  const Color(0xFFC28E2C).withValues(alpha: isDark ? 0.16 : 0.08),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: const Color(0xFF0D9488).withValues(alpha: 0.45),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: Color(0xFF0D9488),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'تشابه في اسم الجذر «${group.displayRootName}»',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'تم العثور على ${group.familyIds.length} عوائل تشترك في نفس الجذر (${group.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}). يمكنك دمجها في شجرة واحدة موحدة بضغطة زر.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => onLinkFamilies(
-                      initialFamilyIds: group.familyIds,
-                      strategy: FamilyMergeStrategy.unifySameRoot,
-                    ),
-                    icon: const Icon(Icons.merge_type_rounded, size: 18),
-                    label: const Text('ربطها في شجرة موحدة'),
-                  ),
-                ),
-              ],
+          const SizedBox(height: AppSpacing.md),
+          _NoticeCard(
+            accentColor: AppColors.brand(isDark),
+            title: 'تشابه في الجذر: ${group.displayRootName}',
+            body:
+                'تتطابق ${group.familyIds.length} عوائل (${group.familyIds.map((id) => controller.familyById(id)?.familyName ?? '').join('، ')}) في اسم الجذر.',
+            actionLabel: 'دمج الشجرتين',
+            onAction: () => onLinkFamilies(
+              initialFamilyIds: group.familyIds,
+              strategy: FamilyMergeStrategy.unifySameRoot,
             ),
           ),
         ],
 
-        // Cross-Family Ancestor Link Suggestions (Root of Family B matches member in Family A)
         for (final match in crossMatches.take(2)) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
           Builder(
             builder: (context) {
               final src = controller.familyById(match.sourceFamilyId);
               final dst = controller.familyById(match.targetFamilyId);
               if (src == null || dst == null) return const SizedBox.shrink();
-              return Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF161B22) : Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFFC28E2C).withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.subdirectory_arrow_left_rounded,
-                      color: Color(0xFFC28E2C),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'جذر «${src.familyName}» يطابق «${match.matchedName}» داخل «${dst.familyName}»',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => onLinkFamilies(
-                        initialFamilyIds: [dst.id, src.id],
-                        strategy: FamilyMergeStrategy.attachUnderMember,
-                        targetMemberId: match.targetMemberId,
-                      ),
-                      child: const Text('ربط'),
-                    ),
-                  ],
+              return _NoticeCard(
+                accentColor: AppColors.brass,
+                title: 'ارتباط محتمل بين عائلتين',
+                body:
+                    'جذر «${src.familyName}» يطابق «${match.matchedName}» داخل «${dst.familyName}».',
+                actionLabel: 'ربط الآن',
+                onAction: () => onLinkFamilies(
+                  initialFamilyIds: [dst.id, src.id],
+                  strategy: FamilyMergeStrategy.attachUnderMember,
+                  targetMemberId: match.targetMemberId,
                 ),
               );
             },
           ),
         ],
 
-        const SizedBox(height: 16),
-        Text(
-          'العوائل المحفوظة (${families.length})',
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white70 : const Color(0xFF475569),
-          ),
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.xl),
 
-        for (final fam in families)
+        // Uniform section label
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'العوائل المحفوظة',
+              style: AppTypography.caption.copyWith(
+                color: AppColors.inkMuted(isDark),
+              ),
+            ),
+            Text(
+              '${families.length}',
+              style: AppTypography.caption.copyWith(
+                color: AppColors.inkMuted(isDark),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        for (final fam in families) ...[
           _FamilyCard(
             family: fam,
             isActive: controller.document.id == fam.id,
@@ -371,6 +233,8 @@ class FamiliesHubTab extends StatelessWidget {
                 : null,
             onDelete: () => _confirmDeleteFamily(context, fam),
           ),
+          const SizedBox(height: AppSpacing.md),
+        ],
       ],
     );
   }
@@ -382,9 +246,10 @@ class FamiliesHubTab extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف العائلة'),
+        title: const Text('حذف العائلة', style: AppTypography.titleMd),
         content: Text(
           'هل تريد حذف «${fam.familyName}» (${fam.members.length} فرد) نهائياً؟',
+          style: AppTypography.bodyRegular,
         ),
         actions: [
           TextButton(
@@ -392,7 +257,7 @@ class FamiliesHubTab extends StatelessWidget {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('حذف'),
           ),
@@ -402,6 +267,87 @@ class FamiliesHubTab extends StatelessWidget {
     if (ok == true) {
       controller.deleteFamily(fam.id);
     }
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({
+    required this.accentColor,
+    required this.title,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final Color accentColor;
+  final String title;
+  final String body;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface(isDark),
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(
+          color: AppColors.border(isDark),
+          width: AppSizes.strokeHairline,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: accentColor),
+            Expanded(
+              child: Padding(
+                padding: AppSpacing.card,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.body.copyWith(
+                        color: AppColors.ink(isDark),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      body,
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.inkMuted(isDark),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: SizedBox(
+                        height: AppSizes.compactButtonHeight,
+                        child: OutlinedButton(
+                          onPressed: onAction,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, AppSizes.compactButtonHeight),
+                            foregroundColor: accentColor,
+                            side: BorderSide(color: accentColor),
+                          ),
+                          child: Text(actionLabel),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -426,47 +372,46 @@ class _FamilyCard extends StatelessWidget {
     final intel = BranchIntelligence(document: family);
     final stats = intel.computeStatistics();
     final rootName = family.rootMember?.displayNameWithTitle ?? '-';
+    final brand = AppColors.brand(isDark);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: isDark ? const Color(0xFF161B22) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isActive
-                    ? const Color(0xFF0D9488)
-                    : (isDark
-                        ? const Color(0xFF262D36)
-                        : const Color(0xFFE5EAF0)),
-                width: isActive ? 1.8 : 1.0,
-              ),
+    return Material(
+      color: AppColors.surface(isDark),
+      borderRadius: AppRadius.mdAll,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: AppRadius.mdAll,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(
+              color: isActive ? brand : AppColors.border(isDark),
+              width: isActive ? AppSizes.strokeActive : AppSizes.strokeHairline,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: AppSpacing.card,
+                child: Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: AppSizes.iconBox,
+                      height: AppSizes.iconBox,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0D9488)
-                            .withValues(alpha: isDark ? 0.22 : 0.12),
-                        borderRadius: BorderRadius.circular(13),
+                        color: isActive
+                            ? brand.withValues(alpha: 0.12)
+                            : AppColors.subtle(isDark),
+                        borderRadius: AppRadius.mdAll,
                       ),
-                      child: const Icon(
-                        Icons.account_tree_rounded,
-                        color: Color(0xFF0D9488),
+                      child: Icon(
+                        Icons.account_tree_outlined,
+                        size: 20,
+                        color: isActive ? brand : AppColors.inkMuted(isDark),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,45 +423,40 @@ class _FamilyCard extends StatelessWidget {
                                   family.familyName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
+                                  style: AppTypography.titleMd.copyWith(
+                                    color: AppColors.ink(isDark),
                                   ),
                                 ),
                               ),
                               if (isActive) ...[
-                                const SizedBox(width: 6),
+                                const SizedBox(width: AppSpacing.sm),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
+                                    horizontal: AppSpacing.sm,
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF0D9488)
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: brand.withValues(alpha: 0.12),
+                                    borderRadius: AppRadius.smAll,
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'مفتوحة',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0D9488),
+                                    style: AppTypography.micro.copyWith(
+                                      color: brand,
                                     ),
                                   ),
                                 ),
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             'الجذر: $rootName',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: isDark
-                                  ? Colors.white60
-                                  : const Color(0xFF64748B),
-                              fontWeight: FontWeight.w600,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.inkMuted(isDark),
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ],
@@ -524,41 +464,46 @@ class _FamilyCard extends StatelessWidget {
                     ),
                     if (onLinkByMother != null)
                       IconButton(
-                        tooltip: 'ربط هذه العائلة بأخرى عبر أم واحدة',
+                        tooltip: 'ربط بأم واحدة',
                         onPressed: onLinkByMother,
                         icon: Icon(
-                          Icons.favorite_border_rounded,
-                          color: Colors.pink.shade400,
+                          Icons.diversity_3_outlined,
                           size: 20,
+                          color: AppColors.inkMuted(isDark),
                         ),
                       ),
                     IconButton(
+                      tooltip: 'حذف العائلة',
                       onPressed: onDelete,
                       icon: Icon(
                         Icons.delete_outline_rounded,
-                        color: Colors.grey.shade500,
                         size: 20,
+                        color: AppColors.inkMuted(isDark),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+              ),
+              Divider(height: 1, color: AppColors.border(isDark)),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.md,
+                ),
+                child: Row(
                   children: [
-                    _MiniPill(label: '${stats.totalMembers} فرد'),
-                    _MiniPill(label: '${stats.totalGenerations} أجيال'),
-                    _MiniPill(label: '${stats.totalBranches} فروع'),
-                    if (family.linkedSourceNames.isNotEmpty)
-                      _MiniPill(
-                        label: 'مرتبطة (${family.linkedSourceNames.length})',
-                        accent: const Color(0xFF0D9488),
-                      ),
+                    _InlineStat(label: 'الأفراد', value: '${stats.totalMembers}'),
+                    _VerticalHairline(isDark: isDark),
+                    _InlineStat(
+                      label: 'الأجيال',
+                      value: '${stats.totalGenerations}',
+                    ),
+                    _VerticalHairline(isDark: isDark),
+                    _InlineStat(label: 'الفروع', value: '${stats.totalBranches}'),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -566,32 +511,51 @@ class _FamilyCard extends StatelessWidget {
   }
 }
 
-class _MiniPill extends StatelessWidget {
-  const _MiniPill({required this.label, this.accent});
+class _InlineStat extends StatelessWidget {
+  const _InlineStat({required this.label, required this.value});
 
   final String label;
-  final Color? accent;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final c = accent ?? (isDark ? Colors.white70 : const Color(0xFF475569));
+    return Expanded(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            style: AppTypography.body.copyWith(
+              color: AppColors.ink(isDark),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            label,
+            style: AppTypography.caption.copyWith(
+              color: AppColors.inkMuted(isDark),
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VerticalHairline extends StatelessWidget {
+  const _VerticalHairline({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: accent != null
-            ? accent!.withValues(alpha: 0.12)
-            : (isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: c,
-        ),
-      ),
+      width: AppSizes.strokeHairline,
+      height: 16,
+      color: AppColors.border(isDark),
     );
   }
 }

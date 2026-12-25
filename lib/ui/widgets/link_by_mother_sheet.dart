@@ -124,7 +124,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
     final motherPreview = _motherCtrl.text.trim().isEmpty
         ? 'اسم الأم الجامعة'
         : _motherCtrl.text.trim();
-    final rose = Colors.pink.shade400;
+    final rose = const Color(0xFF9F3A56);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -135,15 +135,15 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.90,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 42,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.35),
@@ -160,7 +160,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: rose.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(Icons.favorite_rounded, color: rose, size: 20),
                   ),
@@ -205,7 +205,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                     ),
                     decoration: BoxDecoration(
                       color: rose.withValues(alpha: isDark ? 0.14 : 0.06),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: rose.withValues(alpha: 0.3)),
                     ),
                     child: Column(
@@ -217,7 +217,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: rose,
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -263,7 +263,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isDark
-                                        ? const Color(0xFF1F2630)
+                                        ? const Color(0xFF1F2522)
                                         : Colors.white,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
@@ -336,7 +336,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                             }
                           });
                         },
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(10),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
                           padding: const EdgeInsets.symmetric(
@@ -348,8 +348,8 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
                                 ? rose.withValues(alpha: isDark ? 0.18 : 0.08)
                                 : (isDark
                                     ? const Color(0xFF21262D)
-                                    : const Color(0xFFF8FAFC)),
-                            borderRadius: BorderRadius.circular(14),
+                                    : const Color(0xFFF5F6F3)),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: _selectedIds.contains(fam.id)
                                   ? rose
@@ -468,7 +468,7 @@ class _LinkByMotherSheetState extends State<LinkByMotherSheet> {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF161B22) : Colors.white,
+                color: isDark ? const Color(0xFF181D1B) : Colors.white,
                 border: Border(
                   top: BorderSide(
                     color: (isDark ? Colors.white : Colors.black)
@@ -569,7 +569,7 @@ class _AddMaternalHalfSiblingSheetState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final rose = Colors.pink.shade400;
+    final rose = const Color(0xFF9F3A56);
     final rootName = _root?.name ?? '';
 
     return Padding(
@@ -578,8 +578,8 @@ class _AddMaternalHalfSiblingSheetState
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Form(
@@ -591,7 +591,7 @@ class _AddMaternalHalfSiblingSheetState
               children: [
                 Center(
                   child: Container(
-                    width: 42,
+                    width: 36,
                     height: 4,
                     decoration: BoxDecoration(
                       color: Colors.grey.withValues(alpha: 0.35),

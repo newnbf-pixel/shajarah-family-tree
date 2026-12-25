@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/family_linker_engine.dart';
 import '../models/family_models.dart';
 import '../state/family_tree_controller.dart';
+import '../theme/app_theme.dart';
 import 'pdf_preview_screen.dart';
 import 'widgets/branch_manager_sheet.dart';
 import 'widgets/create_family_sheet.dart';
@@ -225,35 +226,42 @@ class _HomeScreenState extends State<HomeScreen> {
         listenable: ctrl,
         builder: (ctx, _) => Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF161B22) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            color: AppColors.surface(isDark),
+            borderRadius: AppRadius.lgTop,
+            border: Border(
+              top: BorderSide(color: AppColors.border(isDark)),
+            ),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          padding: AppSpacing.sheetBody,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  width: 42,
-                  height: 4,
+                  width: AppSizes.sheetHandleWidth,
+                  height: AppSizes.sheetHandleHeight,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.border(isDark),
+                    borderRadius: AppRadius.smAll,
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
+              const SizedBox(height: AppSpacing.lg),
+              Text(
                 'خيارات العرض والتمييز',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                style: AppTypography.titleMd.copyWith(
+                  color: AppColors.ink(isDark),
+                ),
               ),
-              const SizedBox(height: 14),
-              const Text(
+              const SizedBox(height: AppSpacing.lg),
+              Text(
                 'طريقة عرض الشجرة',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.inkMuted(isDark),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<TreeViewMode>(
@@ -261,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     for (final vm in TreeViewMode.values)
                       ButtonSegment(
                         value: vm,
-                        label: Text(vm.arabicLabel, style: const TextStyle(fontSize: 12)),
+                        label: Text(vm.arabicLabel),
                         icon: Icon(vm.icon, size: 16),
                       ),
                   ],
@@ -269,12 +277,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   onSelectionChanged: (s) => ctrl.setViewMode(s.first),
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'نظام تمييز الفروع والألوان',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'نظام تمييز الفروع',
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.inkMuted(isDark),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<BranchColorMode>(
@@ -282,7 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     for (final cm in BranchColorMode.values)
                       ButtonSegment(
                         value: cm,
-                        label: Text(cm.arabicLabel, style: const TextStyle(fontSize: 12)),
+                        label: Text(cm.arabicLabel),
                         icon: Icon(cm.icon, size: 16),
                       ),
                   ],
@@ -290,13 +300,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   onSelectionChanged: (s) => ctrl.setColorMode(s.first),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.lg),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   ActionChip(
-                    avatar: const Icon(Icons.palette_outlined, size: 17),
+                    avatar: const Icon(Icons.palette_outlined, size: 16),
                     label: const Text('تخصيص الفروع'),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -304,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                   ActionChip(
-                    avatar: const Icon(Icons.hub_rounded, size: 17),
+                    avatar: const Icon(Icons.hub_outlined, size: 16),
                     label: const Text('حاسبة القرابة'),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -314,9 +324,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   FilterChip(
                     selected: ctrl.showMarriageArcs,
                     avatar: Icon(
-                      Icons.favorite_rounded,
+                      Icons.link_rounded,
                       size: 16,
-                      color: ctrl.showMarriageArcs ? Colors.pink.shade400 : null,
+                      color: ctrl.showMarriageArcs ? AppColors.rose : null,
                     ),
                     label: const Text('خطوط التزاوج الداخلي'),
                     onSelected: (_) => ctrl.toggleMarriageArcs(),
@@ -324,9 +334,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ActionChip(
                     avatar: Icon(
                       ctrl.isDarkMode
-                          ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
-                      size: 17,
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      size: 16,
                     ),
                     label: Text(
                       ctrl.isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي',
@@ -507,43 +517,51 @@ class _HomeScreenState extends State<HomeScreen> {
           floatingActionButton: (_tabIndex == 1 && hasActive)
               ? FloatingActionButton.extended(
                   onPressed: () => _openAddChildSheet(fabTargetId),
-                  backgroundColor: const Color(0xFF0F3D3E),
-                  foregroundColor: Colors.white,
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
                   label: Text(
                     'إضافة ابن لـ $fabTargetName',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: AppTypography.body,
                   ),
                 )
               : null,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-            destinations: [
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: ctrl.hasSmartLinkSuggestions,
-                  backgroundColor: const Color(0xFF0D9488),
-                  child: const Icon(Icons.family_restroom_outlined),
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.border(isDark),
+                  width: AppSizes.strokeHairline,
                 ),
-                selectedIcon: Badge(
-                  isLabelVisible: ctrl.hasSmartLinkSuggestions,
-                  backgroundColor: const Color(0xFF0D9488),
-                  child: const Icon(Icons.family_restroom_rounded),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              destinations: [
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: ctrl.hasSmartLinkSuggestions,
+                    backgroundColor: AppColors.brand(isDark),
+                    child: const Icon(Icons.family_restroom_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: ctrl.hasSmartLinkSuggestions,
+                    backgroundColor: AppColors.brand(isDark),
+                    child: const Icon(Icons.family_restroom_rounded),
+                  ),
+                  label: 'العوائل',
                 ),
-                label: 'العوائل',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.account_tree_outlined),
-                selectedIcon: Icon(Icons.account_tree_rounded),
-                label: 'الشجرة',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.picture_as_pdf_outlined),
-                selectedIcon: Icon(Icons.picture_as_pdf_rounded),
-                label: 'النتائج و PDF',
-              ),
-            ],
+                const NavigationDestination(
+                  icon: Icon(Icons.account_tree_outlined),
+                  selectedIcon: Icon(Icons.account_tree_rounded),
+                  label: 'الشجرة',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.picture_as_pdf_outlined),
+                  selectedIcon: Icon(Icons.picture_as_pdf_rounded),
+                  label: 'النتائج و PDF',
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -551,6 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTitle(TreeStatistics? stats) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (_tabIndex == 0) {
       return const Text('شجرة النسب');
     }
@@ -562,6 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           ctrl.document.familyName,
@@ -570,11 +590,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         if (stats != null)
           Text(
-            '${stats.totalMembers} فرد • ${stats.totalGenerations} أجيال',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: Colors.grey,
+            '${stats.totalMembers} فرد · ${stats.totalGenerations} أجيال',
+            style: AppTypography.caption.copyWith(
+              color: AppColors.inkMuted(isDark),
+              fontWeight: FontWeight.w400,
             ),
           ),
       ],
@@ -589,33 +608,53 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!hasActive) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.account_tree_outlined,
-                size: 54,
-                color: Colors.grey,
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'لم تنشئ عائلة بعد',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'أنشئ عائلة جديدة لتبدأ برسم شجرتها وتوسيع فروعها.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _openCreateFamilySheet,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('إنشاء عائلة جديدة'),
-              ),
-            ],
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface(isDark),
+                      borderRadius: AppRadius.mdAll,
+                      border: Border.all(color: AppColors.border(isDark)),
+                    ),
+                    child: Icon(
+                      Icons.account_tree_outlined,
+                      size: 28,
+                      color: AppColors.inkMuted(isDark),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'لم تنشئ عائلة بعد',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.titleMd.copyWith(
+                    color: AppColors.ink(isDark),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'أنشئ عائلة جديدة لتبدأ برسم شجرتها وتوسيع فروعها.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyRegular.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed: _openCreateFamilySheet,
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('إنشاء عائلة جديدة'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -623,30 +662,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Column(
       children: [
-        // Slim, minimal branch filter strip ONLY when tree has 2+ distinct branches
         if (branches.length >= 2)
           Container(
-            height: 46,
+            height: AppSizes.stripHeight,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF161B22) : Colors.white,
+              color: AppColors.surface(isDark),
               border: Border(
                 bottom: BorderSide(
-                  color: (isDark ? Colors.white : Colors.black)
-                      .withValues(alpha: 0.06),
+                  color: AppColors.border(isDark),
+                  width: AppSizes.strokeHairline,
                 ),
               ),
             ),
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
               children: [
                 _CleanBranchChip(
                   label: 'الكل',
-                  color: const Color(0xFF0F3D3E),
+                  color: AppColors.brand(isDark),
                   selected: ctrl.focusedBranchAnchorId == null,
                   onTap: ctrl.clearBranchFocus,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 for (final b in branches) ...[
                   _CleanBranchChip(
                     label: '${b.title} (${b.memberCount})',
@@ -654,12 +695,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     selected: ctrl.focusedBranchAnchorId == b.anchorId,
                     onTap: () => ctrl.focusBranch(b.anchorId),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
               ],
             ),
           ),
-
         Expanded(
           child: ctrl.viewMode == TreeViewMode.outlineList
               ? OutlineTreeView(
@@ -697,34 +737,34 @@ class _CleanBranchChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+        duration: const Duration(milliseconds: 140),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected
-              ? color
-              : (isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? color : AppColors.subtle(isDark),
+          borderRadius: AppRadius.smAll,
+          border: Border.all(
+            color: selected ? color : AppColors.border(isDark),
+            width: AppSizes.strokeHairline,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 7,
-              height: 7,
+              width: 6,
+              height: 6,
               decoration: BoxDecoration(
                 color: selected ? Colors.white : color,
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? Colors.white
-                    : (isDark ? Colors.white : const Color(0xFF1E293B)),
+              style: AppTypography.caption.copyWith(
+                color: selected ? Colors.white : AppColors.ink(isDark),
               ),
             ),
           ],

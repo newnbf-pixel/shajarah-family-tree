@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../engine/tree_layout_engine.dart';
 import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
+import '../../theme/app_theme.dart';
 import 'member_node_card.dart';
 
 class TreeCanvasView extends StatefulWidget {
@@ -276,38 +277,32 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
             // Active Kinship Path Banner
             if (ctrl.activeKinship != null)
               Positioned(
-                top: 12,
-                left: 14,
-                right: 14,
+                top: AppSpacing.md,
+                left: AppSpacing.lg,
+                right: AppSpacing.lg,
                 child: _ActiveBannerCard(
-                  icon: Icons.hub_rounded,
-                  accentColor: const Color(0xFFC28E2C),
+                  icon: Icons.hub_outlined,
+                  accentColor: AppColors.brass,
                   title: 'صلة القرابة: ${ctrl.activeKinship!.relationshipTitle}',
                   subtitle: ctrl.activeKinship!.detailedExplanation,
                   onClose: ctrl.clearKinshipComparison,
                 ),
               ),
 
-            // Compact, sleek floating zoom pill bar (bottom-left)
+            // Architectural stacked zoom control bar (bottom-left)
             Positioned(
-              left: 14,
-              bottom: 18,
+              left: AppSpacing.lg,
+              bottom: AppSpacing.lg,
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF161B22) : Colors.white,
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppColors.surface(isDark),
+                  borderRadius: AppRadius.mdAll,
                   border: Border.all(
-                    color: (isDark ? Colors.white : Colors.black)
-                        .withValues(alpha: 0.08),
+                    color: AppColors.border(isDark),
+                    width: AppSizes.strokeHairline,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -316,15 +311,30 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
                       tooltip: 'تكبير',
                       onTap: () => _zoomBy(1.25),
                     ),
+                    Container(
+                      width: 40,
+                      height: AppSizes.strokeHairline,
+                      color: AppColors.border(isDark),
+                    ),
                     _MiniToolBtn(
                       icon: Icons.remove_rounded,
                       tooltip: 'تصغير',
                       onTap: () => _zoomBy(0.8),
                     ),
+                    Container(
+                      width: 40,
+                      height: AppSizes.strokeHairline,
+                      color: AppColors.border(isDark),
+                    ),
                     _MiniToolBtn(
-                      icon: Icons.center_focus_weak_rounded,
+                      icon: Icons.center_focus_weak_outlined,
                       tooltip: 'ملاءمة الشجرة كاملة',
                       onTap: () => _fitToScreen(animate: true),
+                    ),
+                    Container(
+                      width: 40,
+                      height: AppSizes.strokeHairline,
+                      color: AppColors.border(isDark),
                     ),
                     _MiniToolBtn(
                       icon: ctrl.collapsedNodeIds.isEmpty
@@ -433,7 +443,7 @@ class _CleanTreePainter extends CustomPainter {
     if (showGenerationBands) {
       for (final band in layout.generationBands) {
         final bandPaint = Paint()
-          ..color = (isDark ? Colors.white : const Color(0xFF0F3D3E))
+          ..color = (isDark ? Colors.white : const Color(0xFF1B4332))
               .withValues(alpha: band.generation.isEven ? 0.035 : 0.012);
         if (!layout.isHorizontal) {
           canvas.drawRRect(
@@ -507,7 +517,7 @@ class _CleanTreePainter extends CustomPainter {
       ..moveTo(start.dx, start.dy)
       ..quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
 
-    final rose = const Color(0xFFDB2777).withValues(
+    final rose = const Color(0xFF9F3A56).withValues(
       alpha: isDimmed ? 0.18 : (isDark ? 0.85 : 0.78),
     );
     final dashPaint = Paint()
@@ -534,7 +544,7 @@ class _CleanTreePainter extends CustomPainter {
         canvas.drawCircle(
           mp,
           9.5,
-          Paint()..color = isDark ? const Color(0xFF161B22) : Colors.white,
+          Paint()..color = isDark ? const Color(0xFF181D1B) : Colors.white,
         );
         canvas.drawCircle(
           mp,
@@ -646,7 +656,7 @@ class _CleanTreePainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFC28E2C).withValues(alpha: 0.28)
+          ..color = const Color(0xFF8C6A32).withValues(alpha: 0.28)
           ..style = PaintingStyle.stroke
           ..strokeWidth = baseStroke + 4.5
           ..strokeCap = StrokeCap.round,
@@ -655,7 +665,7 @@ class _CleanTreePainter extends CustomPainter {
 
     final paint = Paint()
       ..color = highlighted
-          ? const Color(0xFFC28E2C)
+          ? const Color(0xFF8C6A32)
           : edge.color.withValues(
               alpha: isDimmed ? 0.14 : (isDark ? 0.80 : 0.72),
             )
@@ -690,15 +700,15 @@ class _MiniToolBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: SizedBox(
           width: 40,
-          height: 38,
-          child: Icon(icon, size: 19),
+          height: 40,
+          child: Icon(icon, size: 19, color: AppColors.ink(isDark)),
         ),
       ),
     );
@@ -723,50 +733,49 @@ class _ActiveBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      elevation: 3,
-      borderRadius: BorderRadius.circular(14),
-      color: isDark ? const Color(0xFF161B22) : Colors.white,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: accentColor, width: 1.3),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: accentColor, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                    ),
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface(isDark),
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: accentColor, width: AppSizes.strokeActive),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: accentColor, size: 20),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.ink(isDark),
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.inkMuted(isDark),
+                    fontWeight: FontWeight.w400,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18),
-              onPressed: onClose,
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
-        ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close_rounded, size: 18),
+            onPressed: onClose,
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
       ),
     );
   }

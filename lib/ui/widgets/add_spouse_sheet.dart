@@ -113,7 +113,7 @@ class _AddSpouseSheetState extends State<AddSpouseSheet> {
     final spouseLabel = me.gender == Gender.male ? 'زوجة' : 'زوج';
     final candidates = _candidates;
     final families = widget.controller.families;
-    final rose = Colors.pink.shade400;
+    final rose = const Color(0xFF9F3A56);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -124,15 +124,15 @@ class _AddSpouseSheetState extends State<AddSpouseSheet> {
           maxHeight: MediaQuery.of(context).size.height * 0.88,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 42,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.35),
@@ -373,7 +373,7 @@ class _PickMemberFromFamiliesSheetState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final families = widget.controller.families;
-    final rose = Colors.pink.shade400;
+    final rose = const Color(0xFF9F3A56);
     final candidates = widget.controller.searchMembersAcrossAllFamilies(
       _query,
       filterFamilyId: _filterFamilyId,
@@ -391,15 +391,15 @@ class _PickMemberFromFamiliesSheetState
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161B22) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          color: isDark ? const Color(0xFF181D1B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 42,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
                 color: Colors.grey.withValues(alpha: 0.35),
@@ -535,18 +535,18 @@ class _MemberCandidateTile extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isFemale = candidate.member.gender == Gender.female;
     final avatarColor =
-        isFemale ? Colors.pink.shade400 : const Color(0xFF0D9488);
+        isFemale ? const Color(0xFF9F3A56) : const Color(0xFF1B4332);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: isPicked
               ? accent.withValues(alpha: isDark ? 0.22 : 0.08)
-              : (isDark ? const Color(0xFF21262D) : const Color(0xFFF8FAFC)),
-          borderRadius: BorderRadius.circular(14),
+              : (isDark ? const Color(0xFF21262D) : const Color(0xFFF5F6F3)),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isPicked
                 ? accent
@@ -596,7 +596,7 @@ class _MemberCandidateTile extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: (candidate.isCurrentFamily
-                                  ? const Color(0xFF0D9488)
+                                  ? const Color(0xFF1B4332)
                                   : const Color(0xFF2563EB))
                               .withValues(alpha: 0.13),
                           borderRadius: BorderRadius.circular(6),
@@ -609,7 +609,7 @@ class _MemberCandidateTile extends StatelessWidget {
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: candidate.isCurrentFamily
-                                ? const Color(0xFF0D9488)
+                                ? const Color(0xFF1B4332)
                                 : const Color(0xFF2563EB),
                           ),
                         ),
