@@ -17,7 +17,7 @@ class SettingsTab extends StatelessWidget {
   final VoidCallback onOpenBranchManager;
   final ValueChanged<String> onNotify;
 
-  static const String appVersionLabel = '1.10.0';
+  static const String appVersionLabel = '1.11.0';
 
   void _update(AppSettings next) {
     if (controller.settings.hapticFeedback) {

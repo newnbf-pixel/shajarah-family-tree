@@ -1000,15 +1000,19 @@ class IntraFamilyMarriageRecord {
     required this.memberA,
     required this.memberB,
     this.kinshipTitle,
-    required this.childrenCount,
+    required this.sonsCount,
+    required this.daughtersCount,
     this.notes,
   });
 
   final FamilyMember memberA;
   final FamilyMember memberB;
   final String? kinshipTitle;
-  final int childrenCount;
+  final int sonsCount;
+  final int daughtersCount;
   final String? notes;
+
+  int get childrenCount => sonsCount + daughtersCount;
 }
 
 class TreeStatistics {
@@ -1068,4 +1072,36 @@ class TreeStatistics {
   int get totalGrandchildren => grandchildRecords.length;
 
   int get intraFamilyMarriagesCount => intraFamilyMarriageRecords.length;
+
+  /// Distinct root-lineage males involved in intra-family marriages.
+  int get intraFamilyHusbandsCount {
+    final ids = <String>{};
+    for (final rec in intraFamilyMarriageRecords) {
+      if (rec.memberA.gender == Gender.male) ids.add(rec.memberA.id);
+      if (rec.memberB.gender == Gender.male) ids.add(rec.memberB.id);
+    }
+    return ids.length;
+  }
+
+  /// Distinct root-lineage females involved in intra-family marriages.
+  int get intraFamilyWivesCount {
+    final ids = <String>{};
+    for (final rec in intraFamilyMarriageRecords) {
+      if (rec.memberA.gender == Gender.female) ids.add(rec.memberA.id);
+      if (rec.memberB.gender == Gender.female) ids.add(rec.memberB.id);
+    }
+    return ids.length;
+  }
+
+  /// Total distinct root-lineage individuals involved in intra-family marriages.
+  int get intraFamilyUniqueMembersCount =>
+      intraFamilyHusbandsCount + intraFamilyWivesCount;
+
+  /// Total sons (males) born to intra-family married couples.
+  int get intraFamilySonsCount =>
+      intraFamilyMarriageRecords.fold<int>(0, (sum, r) => sum + r.sonsCount);
+
+  /// Total daughters (females) born to intra-family married couples.
+  int get intraFamilyDaughtersCount =>
+      intraFamilyMarriageRecords.fold<int>(0, (sum, r) => sum + r.daughtersCount);
 }

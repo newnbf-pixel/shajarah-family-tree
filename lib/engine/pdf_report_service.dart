@@ -577,23 +577,57 @@ class PdfReportService {
               'لا توجد حالات تزاوج مسجلة من نفس العائلة حالياً (الأزواج من خارج العائلة: ${stats.externalMarriagesCount}).',
               style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
             )
-          else
+          else ...[
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: pw.BoxDecoration(
+                color: softSand,
+                borderRadius: pw.BorderRadius.circular(5),
+                border: pw.Border.all(color: borderSand),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(
+                    'ذريتهم: ${stats.intraFamilySonsCount} أبناء (ذكور) • ${stats.intraFamilyDaughtersCount} بنات (إناث)',
+                    style: pw.TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: goldAccent,
+                    ),
+                  ),
+                  pw.Text(
+                    'الأفراد المرتبطون: ${stats.intraFamilyUniqueMembersCount} (${stats.intraFamilyHusbandsCount} ذكور • ${stats.intraFamilyWivesCount} إناث)',
+                    style: pw.TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: primaryDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 6),
             pw.Table(
               border: pw.TableBorder.all(color: borderSand, width: 0.5),
               columnWidths: {
-                0: const pw.FlexColumnWidth(0.9),
-                1: const pw.FlexColumnWidth(1.6),
-                2: const pw.FlexColumnWidth(1.8),
-                3: const pw.FlexColumnWidth(1.8),
+                0: const pw.FlexColumnWidth(0.8),
+                1: const pw.FlexColumnWidth(0.8),
+                2: const pw.FlexColumnWidth(0.95),
+                3: const pw.FlexColumnWidth(1.5),
+                4: const pw.FlexColumnWidth(1.5),
+                5: const pw.FlexColumnWidth(1.5),
               },
               children: [
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: primaryDark),
                   children: [
-                    _th('الأبناء'),
+                    _th('الإجمالي'),
+                    _th('البنات'),
+                    _th('الأبناء (ذكور)'),
                     _th('صلة القرابة'),
-                    _th('الطرف الثاني'),
-                    _th('الطرف الأول'),
+                    _th('الزوجة'),
+                    _th('الزوج'),
                   ],
                 ),
                 for (var i = 0; i < stats.intraFamilyMarriageRecords.length; i++)
@@ -607,6 +641,12 @@ class PdfReportService {
                       _td(
                         '${stats.intraFamilyMarriageRecords[i].childrenCount}',
                         bold: true,
+                      ),
+                      _td(
+                        '${stats.intraFamilyMarriageRecords[i].daughtersCount}',
+                      ),
+                      _td(
+                        '${stats.intraFamilyMarriageRecords[i].sonsCount}',
                       ),
                       _td(
                         stats.intraFamilyMarriageRecords[i].kinshipTitle ?? '-',
@@ -627,6 +667,7 @@ class PdfReportService {
                   ),
               ],
             ),
+          ],
         ],
       ),
     );

@@ -655,12 +655,24 @@ void main() {
       );
       expect(linkErr, isNull);
 
-      // Gen 4 child of this intra-family couple: عبدالله (matches root عبد الله!)
+      // Gen 4 children of this intra-family couple: عبدالله (son) + هدى (daughter) + ريم (daughter)
       final ahmad1SpouseId = ctrl.intel.memberById[ahmad1.id]!.spouses.first.id;
       final baby = ctrl.addChild(
         parentId: ahmad1.id,
         name: 'عبدالله',
         gender: Gender.male,
+        motherSpouseId: ahmad1SpouseId,
+      );
+      ctrl.addChild(
+        parentId: ahmad1.id,
+        name: 'هدى',
+        gender: Gender.female,
+        motherSpouseId: ahmad1SpouseId,
+      );
+      ctrl.addChild(
+        parentId: ahmad1.id,
+        name: 'ريم',
+        gender: Gender.female,
         motherSpouseId: ahmad1SpouseId,
       );
 
@@ -675,33 +687,40 @@ void main() {
       expect(stats.similarNameGroups.every((g) => g.count == 2), isTrue);
 
       // 2) Sons & daughters (excluding root):
-      // خالد(M), سارة(F), أحمد(M), فاطمة(F), احمد(M), فاطمه(F), عبدالله(M) => 4 sons, 3 daughters
+      // خالد(M), سارة(F), أحمد(M), فاطمة(F), احمد(M), فاطمه(F), عبدالله(M), هدى(F), ريم(F) => 4 sons, 5 daughters
       expect(stats.sonsCount, 4);
-      expect(stats.daughtersCount, 3);
+      expect(stats.daughtersCount, 5);
       expect(stats.maleCount, 5); // includes root
-      expect(stats.femaleCount, 3);
+      expect(stats.femaleCount, 5);
       expect(stats.childrenByParent.length, 4); // root, khalid, sara, ahmad1
 
       // 3) Grandchildren & their grandparents:
-      // Gen 3 (4 kids -> grandparent is root) + Gen 4 baby (paternal GP = خالد, maternal GP = سارة!) => 5 grandchildren total!
-      expect(stats.totalGrandchildren, 5);
+      // Gen 3 (4 kids -> grandparent is root) + Gen 4 (3 kids: paternal GP = خالد, maternal GP = سارة!) => 7 grandchildren total!
+      expect(stats.totalGrandchildren, 7);
       final babyRecord = stats.grandchildRecords.firstWhere((r) => r.grandchild.id == baby.id);
       expect(babyRecord.paternalGrandparent?.id, khalid.id);
       expect(babyRecord.maternalGrandparent?.id, sara.id);
 
-      // Grandparent summaries: root has 4, khalid has 1, sara has 1
+      // Grandparent summaries: root has 4, khalid has 3, sara has 3
       final rootGpSummary = stats.grandparentSummaries.firstWhere((g) => g.grandparent.id == rootId);
       expect(rootGpSummary.totalGrandchildren, 4);
       expect(rootGpSummary.maleGrandchildrenCount, 2);
       expect(rootGpSummary.femaleGrandchildrenCount, 2);
 
-      // 4) Intra-family marriages: 1 couple (أحمد ⇄ فاطمه) with 1 child (عبدالله) and kinship title
+      // 4) Intra-family marriages: 1 couple (أحمد ⇄ فاطمه) with 1 son (عبدالله) and 2 daughters (هدى، ريم)
       expect(stats.intraFamilyMarriagesCount, 1);
+      expect(stats.intraFamilyHusbandsCount, 1);
+      expect(stats.intraFamilyWivesCount, 1);
+      expect(stats.intraFamilyUniqueMembersCount, 2);
+      expect(stats.intraFamilySonsCount, 1);
+      expect(stats.intraFamilyDaughtersCount, 2);
       expect(stats.externalMarriagesCount, 1);
       final marRec = stats.intraFamilyMarriageRecords.first;
       expect(marRec.memberA.id, ahmad1.id);
       expect(marRec.memberB.id, fatima2.id);
-      expect(marRec.childrenCount, 1);
+      expect(marRec.sonsCount, 1);
+      expect(marRec.daughtersCount, 2);
+      expect(marRec.childrenCount, 3);
       expect(marRec.kinshipTitle, isNotNull);
       expect(marRec.kinshipTitle, contains('العمة'));
 

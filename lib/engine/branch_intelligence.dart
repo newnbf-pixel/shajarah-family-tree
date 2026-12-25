@@ -967,7 +967,8 @@ class BranchIntelligence {
           .map((s) => s.id)
           .toSet();
 
-      var coupleKids = 0;
+      var coupleSons = 0;
+      var coupleDaughters = 0;
       for (final child in lineageMembers) {
         final underA = child.parentId == memberA.id &&
             (child.otherParentMemberId == memberB.id ||
@@ -977,7 +978,13 @@ class BranchIntelligence {
             (child.otherParentMemberId == memberA.id ||
                 (child.motherSpouseId != null &&
                     bSpouseIdsToA.contains(child.motherSpouseId)));
-        if (underA || underB) coupleKids++;
+        if (underA || underB) {
+          if (child.gender == Gender.male) {
+            coupleSons++;
+          } else {
+            coupleDaughters++;
+          }
+        }
       }
 
       intraRecords.add(
@@ -985,7 +992,8 @@ class BranchIntelligence {
           memberA: memberA,
           memberB: memberB,
           kinshipTitle: kinship?.relationshipTitle,
-          childrenCount: coupleKids,
+          sonsCount: coupleSons,
+          daughtersCount: coupleDaughters,
           notes: mar.notes,
         ),
       );

@@ -527,9 +527,13 @@ class MemberDetailSheet extends StatelessWidget {
                                 .spouseBadgeColor(memberId, sp.id);
                             final spName =
                                 controller.intel.resolveSpouseName(sp);
-                            final kidsCount = controller.intel
-                                .childrenOfSpouse(memberId, sp.id)
+                            final spouseKids = controller.intel
+                                .childrenOfSpouse(memberId, sp.id);
+                            final kidsCount = spouseKids.length;
+                            final spouseSons = spouseKids
+                                .where((k) => k.gender == Gender.male)
                                 .length;
+                            final spouseDaughters = kidsCount - spouseSons;
                             final badgeText = sp.isCrossFamily
                                 ? (sp.linkedFamilyName ?? 'عائلة أخرى')
                                 : (sp.isFromSameFamily ? 'من نفس العائلة' : null);
@@ -603,7 +607,7 @@ class MemberDetailSheet extends StatelessWidget {
                                 subtitle: Text(
                                   [
                                     if (hasMultipleSpouses || kidsCount > 0)
-                                      'الأبناء: $kidsCount',
+                                      'أبناء (ذكور): $spouseSons • بنات (إناث): $spouseDaughters',
                                     if (sp.notes != null &&
                                         sp.notes!.isNotEmpty)
                                       sp.notes!,

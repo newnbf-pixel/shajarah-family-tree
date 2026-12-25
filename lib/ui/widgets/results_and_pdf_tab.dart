@@ -645,9 +645,9 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
               child: Row(
                 children: [
                   _MetricCell(
-                    label: 'من نفس العائلة ($intraPercent%)',
+                    label: 'حالات من نفس العائلة ($intraPercent%)',
                     value: '${stats.intraFamilyMarriagesCount}',
-                    valueColor: AppColors.rose,
+                    valueColor: brand,
                   ),
                   VerticalDivider(width: 1, color: AppColors.border(isDark)),
                   _MetricCell(
@@ -669,7 +669,33 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                   ),
                 ),
               ),
-            ] else
+            ] else ...[
+              Divider(height: 1, color: AppColors.border(isDark)),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'الأفراد المرتبطون: ${stats.intraFamilyUniqueMembersCount} (${stats.intraFamilyHusbandsCount} ذكور · ${stats.intraFamilyWivesCount} إناث)',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.ink(isDark),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'إجمالي ذريتهم: ${stats.intraFamilySonsCount} أبناء (ذكور) · ${stats.intraFamilyDaughtersCount} بنات (إناث)',
+                      style: AppTypography.micro.copyWith(
+                        color: AppColors.inkMuted(isDark),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               for (final rec in stats.intraFamilyMarriageRecords) ...[
                 Divider(height: 1, color: AppColors.border(isDark)),
                 ListTile(
@@ -678,7 +704,10 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                     vertical: AppSpacing.xs,
                   ),
                   title: Text(
-                    '${rec.memberA.displayNameWithTitle}  ⇄  ${rec.memberB.displayNameWithTitle}',
+                    (rec.memberA.gender == Gender.male &&
+                            rec.memberB.gender == Gender.female)
+                        ? 'الزوج: ${rec.memberA.displayNameWithTitle}  ⇄  الزوجة: ${rec.memberB.displayNameWithTitle}'
+                        : '${rec.memberA.displayNameWithTitle}  ⇄  ${rec.memberB.displayNameWithTitle}',
                     style: AppTypography.body.copyWith(
                       color: AppColors.ink(isDark),
                       fontWeight: FontWeight.w700,
@@ -696,8 +725,12 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                             color: AppColors.brass,
                           ),
                         _TagBadge(
-                          label: 'الأبناء: ${rec.childrenCount}',
+                          label: 'الأبناء (ذكور): ${rec.sonsCount}',
                           color: brand,
+                        ),
+                        _TagBadge(
+                          label: 'البنات (إناث): ${rec.daughtersCount}',
+                          color: AppColors.rose,
                         ),
                       ],
                     ),
@@ -710,6 +743,7 @@ class _ResultsAndPdfTabState extends State<ResultsAndPdfTab> {
                   onTap: () => widget.onOpenMember(rec.memberA.id),
                 ),
               ],
+            ],
           ],
         ),
 
