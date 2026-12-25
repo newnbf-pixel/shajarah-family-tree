@@ -14,19 +14,114 @@ class BranchIntelligence {
 
   final FamilyTreeDocument document;
 
+  static const List<Color> _spouseBadgePalette = [
+    Color(0xFFDB2777), // Rose
+    Color(0xFFD97706), // Amber
+    Color(0xFF7C3AED), // Violet
+    Color(0xFF0D9488), // Teal
+    Color(0xFF2563EB), // Cobalt
+    Color(0xFF65A30D), // Olive
+  ];
+
   final Map<String, FamilyMember> memberById = {};
   final Map<String, List<FamilyMember>> childrenByParentId = {};
   final Map<String, MemberComputedMeta> metaById = {};
   final List<BranchSummary> branches = [];
+  final List<IntraFamilyMarriage> intraFamilyMarriages = [];
+
+  /// Returns a deterministic distinct badge color for a specific spouse of [parentId].
+  Color spouseBadgeColor(String parentId, String spouseId) {
+    final parent = memberById[parentId];
+    if (parent == null) return _spouseBadgePalette.first;
+    final idx = parent.spouses.indexWhere((s) => s.id == spouseId);
+    if (idx < 0) return _spouseBadgePalette.first;
+    return _spouseBadgePalette[idx % _spouseBadgePalette.length];
+  }
+
+  /// Resolves the live display name of a [SpouseInfo], staying synced if linked to a family member.
+  String resolveSpouseName(SpouseInfo spouse) {
+    if (spouse.linkedMemberId != null) {
+      final linked = memberById[spouse.linkedMemberId!];
+      if (linked != null) return linked.displayNameWithTitle;
+    }
+    return spouse.name;
+  }
+
+  /// Returns direct children of [parentId] attributed to a specific [spouseId] (or unassigned if null).
+  List<FamilyMember> childrenOfSpouse(String parentId, String? spouseId) {
+    final kids = childrenByParentId[parentId] ?? const [];
+    if (spouseId == null) {
+      return kids
+          .where((k) => k.motherSpouseId == null || k.motherSpouseId!.isEmpty)
+          .toList();
+    }
+    return kids.where((k) => k.motherSpouseId == spouseId).toList();
+  }
+
+  /// Returns children where [memberId] is linked as the OTHER parent (e.g. a mother from the same family tree).
+  List<FamilyMember> childrenWhereMemberIsOtherParent(String memberId) {
+    final result = <FamilyMember>[];
+    for (final m in document.members) {
+      if (m.otherParentMemberId == memberId) {
+        result.add(m);
+        continue;
+      }
+      if (m.parentId != null && m.motherSpouseId != null) {
+        final parent = memberById[m.parentId!];
+        if (parent != null) {
+          for (final sp in parent.spouses) {
+            if (sp.id == m.motherSpouseId && sp.linkedMemberId == memberId) {
+              result.add(m);
+              break;
+            }
+          }
+        }
+      }
+    }
+    return result;
+  }
+
+  bool areSpouses(String aId, String bId) {
+    final a = memberById[aId];
+    final b = memberById[bId];
+    if (a == null || b == null) return false;
+    return a.spouses.any((s) => s.linkedMemberId == bId) ||
+        b.spouses.any((s) => s.linkedMemberId == aId);
+  }
 
   void _buildIndex() {
     memberById.clear();
     childrenByParentId.clear();
     metaById.clear();
     branches.clear();
+    intraFamilyMarriages.clear();
 
     for (final m in document.members) {
       memberById[m.id] = m;
+    }
+
+    // Collect deduplicated intra-family marriages
+    final seenPairs = <String>{};
+    for (final m in document.members) {
+      for (final sp in m.spouses) {
+        final otherId = sp.linkedMemberId;
+        if (otherId != null &&
+            otherId != m.id &&
+            memberById.containsKey(otherId)) {
+          final key = m.id.compareTo(otherId) < 0
+              ? '${m.id}|$otherId'
+              : '$otherId|${m.id}';
+          if (seenPairs.add(key)) {
+            intraFamilyMarriages.add(
+              IntraFamilyMarriage(
+                memberAId: m.id,
+                memberBId: otherId,
+                notes: sp.notes,
+              ),
+            );
+          }
+        }
+      }
     }
 
     for (final m in document.members) {
@@ -35,9 +130,23 @@ class BranchIntelligence {
       }
     }
 
-    // Sort children deterministically by sortOrder, then birthYear, then name.
-    for (final list in childrenByParentId.values) {
-      list.sort((a, b) {
+    // Sort children: when parent has 2+ spouses, group siblings logically by mother first,
+    // then by sortOrder / birthYear / name.
+    for (final entry in childrenByParentId.entries) {
+      final parent = memberById[entry.key];
+      final spouseOrder = <String, int>{};
+      if (parent != null && parent.spouses.length > 1) {
+        for (var i = 0; i < parent.spouses.length; i++) {
+          spouseOrder[parent.spouses[i].id] = i;
+        }
+      }
+
+      entry.value.sort((a, b) {
+        if (spouseOrder.isNotEmpty) {
+          final sa = spouseOrder[a.motherSpouseId] ?? 9999;
+          final sb = spouseOrder[b.motherSpouseId] ?? 9999;
+          if (sa != sb) return sa.compareTo(sb);
+        }
         final orderCmp = a.sortOrder.compareTo(b.sortOrder);
         if (orderCmp != 0) return orderCmp;
         if (a.birthYear != null && b.birthYear != null) {
@@ -73,7 +182,7 @@ class BranchIntelligence {
     final anchorIdsInOrder = <String>[];
 
     // Second pass: DFS top-down to assign logical lineage codes, generations,
-    // branch anchors, colors, and full Arabic lineage strings.
+    // branch anchors, colors, mother attribution, and full Arabic lineage strings.
     final visitedDfs = <String>{};
     void walk({
       required FamilyMember node,
@@ -103,7 +212,6 @@ class BranchIntelligence {
             : BranchPalette.rootGold;
         curDepthInside = 0;
       } else if (generation == 2) {
-        // Every direct child of the founder anchors a Primary Branch (فرع رئيسي / فخذ).
         curPrimaryId = node.id;
         curActiveId = node.id;
         curActiveName = (node.branchTitle != null &&
@@ -116,7 +224,6 @@ class BranchIntelligence {
         curDepthInside = 0;
         anchorIdsInOrder.add(node.id);
       } else if (node.isBranchAnchor) {
-        // User explicitly promoted a deeper member to anchor an independent Sub-Branch!
         curActiveId = node.id;
         curActiveName = (node.branchTitle != null &&
                 node.branchTitle!.trim().isNotEmpty)
@@ -129,6 +236,41 @@ class BranchIntelligence {
         anchorIdsInOrder.add(node.id);
       } else {
         curDepthInside = depthInsideBranch + 1;
+      }
+
+      // Resolve mother attribution from parent's spouses list (or otherParentMemberId)
+      String? motherName;
+      String? motherLinkedId = node.otherParentMemberId;
+      Color? motherColor;
+      var parentMultiSpouses = false;
+
+      if (node.parentId != null) {
+        final parent = memberById[node.parentId!];
+        if (parent != null) {
+          parentMultiSpouses = parent.spouses.length > 1;
+          SpouseInfo? matchedSpouse;
+          if (node.motherSpouseId != null) {
+            for (final sp in parent.spouses) {
+              if (sp.id == node.motherSpouseId) {
+                matchedSpouse = sp;
+                break;
+              }
+            }
+          } else if (parent.spouses.length == 1) {
+            // If parent has only 1 spouse, implicitly resolve mother for rich details.
+            matchedSpouse = parent.spouses.first;
+          }
+
+          if (matchedSpouse != null) {
+            motherName = resolveSpouseName(matchedSpouse);
+            motherLinkedId ??= matchedSpouse.linkedMemberId;
+            motherColor = spouseBadgeColor(parent.id, matchedSpouse.id);
+          } else if (motherLinkedId != null &&
+              memberById.containsKey(motherLinkedId)) {
+            motherName = memberById[motherLinkedId]!.displayNameWithTitle;
+            motherColor = _spouseBadgePalette.first;
+          }
+        }
       }
 
       final pathWithSelf = [...ancestorIds, node.id];
@@ -148,6 +290,10 @@ class BranchIntelligence {
         totalDescendantsCount: descendantCounts[node.id] ?? 0,
         ancestorIds: pathWithSelf,
         fullPaternalLineage: fullLineage,
+        motherName: motherName,
+        motherLinkedMemberId: motherLinkedId,
+        motherBadgeColor: motherColor,
+        parentHasMultipleSpouses: parentMultiSpouses,
       );
 
       for (var i = 0; i < kids.length; i++) {
@@ -321,16 +467,22 @@ class BranchIntelligence {
     final fullPath = [...upPath, ...downPath];
 
     final isToFemale = toMember.gender == Gender.female;
-    final title = _describeArabicKinship(
+    final bloodTitle = _describeArabicKinship(
       upSteps: upSteps,
       downSteps: downSteps,
       isToFemale: isToFemale,
     );
+    final married = areSpouses(fromId, toId);
+    final spouseWord = isToFemale ? 'الزوجة' : 'الزوج';
+    final title = married ? '$spouseWord ($bloodTitle)' : bloodTitle;
 
-    final explanation =
-        '${toMember.name} يُعدّ ($title) بالنسبة لـ ${fromMember.name}.\n'
-        'الجد المشترك الأقرب: ${lcaMember.displayNameWithTitle} '
-        '(صعود $upSteps ${_stepWord(upSteps)}، نزول $downSteps ${_stepWord(downSteps)}).';
+    final explanation = married
+        ? '${toMember.name} هو/هي ($spouseWord) لـ ${fromMember.name} — كما تربطهما قرابة نسب ($bloodTitle).\n'
+            'الجد المشترك الأقرب: ${lcaMember.displayNameWithTitle} '
+            '(صعود $upSteps ${_stepWord(upSteps)}، نزول $downSteps ${_stepWord(downSteps)}).'
+        : '${toMember.name} يُعدّ ($bloodTitle) بالنسبة لـ ${fromMember.name}.\n'
+            'الجد المشترك الأقرب: ${lcaMember.displayNameWithTitle} '
+            '(صعود $upSteps ${_stepWord(upSteps)}، نزول $downSteps ${_stepWord(downSteps)}).';
 
     return KinshipResult(
       fromId: fromId,
@@ -484,7 +636,8 @@ class BranchIntelligence {
         meta?.lineageCode ?? '',
         meta?.activeBranchName ?? '',
         meta?.fullPaternalLineage ?? '',
-        ...m.spouses.map((s) => s.name),
+        meta?.motherName ?? '',
+        ...m.spouses.map(resolveSpouseName),
       ];
       return fields.any((f) => f.toLowerCase().contains(q));
     }).toList();

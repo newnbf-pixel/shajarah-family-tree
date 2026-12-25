@@ -161,6 +161,17 @@ class OutlineTreeView extends StatelessWidget {
                                           : Colors.black54,
                                     ),
                                   ),
+                                  if (item.meta.parentHasMultipleSpouses &&
+                                      item.meta.motherName != null)
+                                    Text(
+                                      '• الأم: ${item.meta.motherName}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: item.meta.motherBadgeColor ??
+                                            Colors.pink.shade400,
+                                      ),
+                                    ),
                                   if (item.member.lifespanText.isNotEmpty)
                                     Text(
                                       item.member.lifespanText,

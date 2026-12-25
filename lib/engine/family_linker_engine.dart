@@ -260,6 +260,16 @@ class FamilyLinkerEngine {
           m.copyWith(
             id: idMap[m.id]!,
             parentId: newParentId ?? unifiedRootId,
+            otherParentMemberId: m.otherParentMemberId != null
+                ? idMap[m.otherParentMemberId!]
+                : null,
+            spouses: m.spouses
+                .map(
+                  (s) => s.linkedMemberId != null
+                      ? s.copyWith(linkedMemberId: idMap[s.linkedMemberId!])
+                      : s,
+                )
+                .toList(),
             isBranchAnchor: isDirectChildOfRoot ? true : m.isBranchAnchor,
             branchTitle: isDirectChildOfRoot
                 ? (m.branchTitle ?? 'فرع ${m.name} (${fam.familyName})')

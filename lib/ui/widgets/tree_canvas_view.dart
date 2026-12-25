@@ -253,6 +253,9 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
                           showGenerationBands:
                               ctrl.colorMode == BranchColorMode.byGeneration,
                           focusedBranchIds: focusedBranchIds,
+                          marriages: ctrl.showMarriageArcs
+                              ? ctrl.intel.intraFamilyMarriages
+                              : const [],
                         ),
                       ),
                     ),
@@ -395,19 +398,22 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
   }
 }
 
-/// Clean architectural pedigree painter using crisp rounded-corner orthogonal elbows.
+/// Clean architectural pedigree painter using crisp rounded-corner orthogonal elbows
+/// plus graceful dashed rose arcs for intra-family marriages.
 class _CleanTreePainter extends CustomPainter {
   const _CleanTreePainter({
     required this.layout,
     required this.isDark,
     required this.showGenerationBands,
     required this.focusedBranchIds,
+    required this.marriages,
   });
 
   final TreeLayoutResult layout;
   final bool isDark;
   final bool showGenerationBands;
   final Set<String> focusedBranchIds;
+  final List<IntraFamilyMarriage> marriages;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -466,6 +472,88 @@ class _CleanTreePainter extends CustomPainter {
     for (final e in layout.edges) {
       if (e.isHighlighted) _drawOrthogonalEdge(canvas, e, highlighted: true);
     }
+
+    // Draw intra-family marriage dashed arcs on top
+    for (final m in marriages) {
+      _drawMarriageArc(canvas, m);
+    }
+  }
+
+  void _drawMarriageArc(Canvas canvas, IntraFamilyMarriage marriage) {
+    final nodeA = layout.nodes[marriage.memberAId];
+    final nodeB = layout.nodes[marriage.memberBId];
+    if (nodeA == null || nodeB == null) return;
+
+    final isDimmed = focusedBranchIds.isNotEmpty &&
+        !(focusedBranchIds.contains(marriage.memberAId) ||
+            focusedBranchIds.contains(marriage.memberBId));
+
+    // Anchor at closest side edges of the two cards
+    final aOnLeft = nodeA.center.dx <= nodeB.center.dx;
+    final start = aOnLeft
+        ? Offset(nodeA.rect.right, nodeA.center.dy)
+        : Offset(nodeA.rect.left, nodeA.center.dy);
+    final end = aOnLeft
+        ? Offset(nodeB.rect.left, nodeB.center.dy)
+        : Offset(nodeB.rect.right, nodeB.center.dy);
+
+    final dist = (end - start).distance;
+    final midX = (start.dx + end.dx) / 2;
+    final midY = (start.dy + end.dy) / 2;
+    final arcLift = math.min(54.0, math.max(22.0, dist * 0.16));
+    final control = Offset(midX, midY - arcLift);
+
+    final path = Path()
+      ..moveTo(start.dx, start.dy)
+      ..quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+
+    final rose = const Color(0xFFDB2777).withValues(
+      alpha: isDimmed ? 0.18 : (isDark ? 0.85 : 0.78),
+    );
+    final dashPaint = Paint()
+      ..color = rose
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    // Draw dashed quadratic curve
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      const dashLen = 6.0;
+      const gapLen = 4.5;
+      while (distance < metric.length) {
+        final next = math.min(distance + dashLen, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), dashPaint);
+        distance += dashLen + gapLen;
+      }
+
+      // Draw crisp heart badge at arc midpoint
+      final midTangent = metric.getTangentForOffset(metric.length / 2);
+      if (midTangent != null) {
+        final mp = midTangent.position;
+        canvas.drawCircle(
+          mp,
+          9.5,
+          Paint()..color = isDark ? const Color(0xFF161B22) : Colors.white,
+        );
+        canvas.drawCircle(
+          mp,
+          9.5,
+          Paint()
+            ..color = rose
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '♥',
+            style: TextStyle(fontSize: 10, color: rose),
+          ),
+          textDirection: TextDirection.rtl,
+        )..layout();
+        tp.paint(canvas, Offset(mp.dx - tp.width / 2, mp.dy - tp.height / 2));
+      }
+    }
   }
 
   void _drawBandLabel(Canvas canvas, String text, Offset topRight) {
@@ -499,7 +587,8 @@ class _CleanTreePainter extends CustomPainter {
     if (!layout.isHorizontal) {
       final midY = (edge.start.dy + edge.end.dy) / 2;
       final dx = edge.end.dx - edge.start.dx;
-      final radius = math.min(12.0, math.min(dx.abs() / 2, (midY - edge.start.dy).abs()));
+      final radius =
+          math.min(12.0, math.min(dx.abs() / 2, (midY - edge.start.dy).abs()));
 
       if (dx.abs() < 1.5) {
         path.lineTo(edge.end.dx, edge.end.dy);
@@ -525,7 +614,8 @@ class _CleanTreePainter extends CustomPainter {
     } else {
       final midX = (edge.start.dx + edge.end.dx) / 2;
       final dy = edge.end.dy - edge.start.dy;
-      final radius = math.min(12.0, math.min(dy.abs() / 2, (edge.start.dx - midX).abs()));
+      final radius = math.min(
+          12.0, math.min(dy.abs() / 2, (edge.start.dx - midX).abs()));
 
       if (dy.abs() < 1.5) {
         path.lineTo(edge.end.dx, edge.end.dy);
@@ -582,7 +672,8 @@ class _CleanTreePainter extends CustomPainter {
     return oldDelegate.layout != layout ||
         oldDelegate.isDark != isDark ||
         oldDelegate.showGenerationBands != showGenerationBands ||
-        oldDelegate.focusedBranchIds != focusedBranchIds;
+        oldDelegate.focusedBranchIds != focusedBranchIds ||
+        oldDelegate.marriages != marriages;
   }
 }
 

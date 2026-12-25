@@ -28,6 +28,7 @@ class FamilyTreeController extends ChangeNotifier {
   BranchColorMode _colorMode = BranchColorMode.byBranch;
   TreeViewMode _viewMode = TreeViewMode.verticalTree;
   bool _isDarkMode = false;
+  bool _showMarriageArcs = true;
   bool _isInitialized = false;
 
   final Set<String> _collapsedNodeIds = {};
@@ -63,6 +64,7 @@ class FamilyTreeController extends ChangeNotifier {
   BranchColorMode get colorMode => _colorMode;
   TreeViewMode get viewMode => _viewMode;
   bool get isDarkMode => _isDarkMode;
+  bool get showMarriageArcs => _showMarriageArcs;
   bool get isInitialized => _isInitialized;
 
   Set<String> get collapsedNodeIds => Set.unmodifiable(_collapsedNodeIds);
@@ -474,10 +476,16 @@ class FamilyTreeController extends ChangeNotifier {
     _persist();
   }
 
+  void toggleMarriageArcs() {
+    _showMarriageArcs = !_showMarriageArcs;
+    notifyListeners();
+  }
+
   FamilyMember addChild({
     required String parentId,
     required String name,
     required Gender gender,
+    String? motherSpouseId,
     String? title,
     int? birthYear,
     int? deathYear,
@@ -491,12 +499,33 @@ class FamilyTreeController extends ChangeNotifier {
   }) {
     final existingKids = _intel.childrenByParentId[parentId] ?? const [];
     final isPrimaryBranch = parentId == document.rootId;
+    final parent = _intel.memberById[parentId];
+
+    // Resolve effective motherSpouseId (if parent has exactly 1 spouse & none passed, link automatically)
+    String? resolvedMotherSpouseId = _cleanOptional(motherSpouseId);
+    if (resolvedMotherSpouseId == null &&
+        parent != null &&
+        parent.spouses.length == 1) {
+      resolvedMotherSpouseId = parent.spouses.first.id;
+    }
+
+    String? otherParentId;
+    if (resolvedMotherSpouseId != null && parent != null) {
+      for (final sp in parent.spouses) {
+        if (sp.id == resolvedMotherSpouseId && sp.linkedMemberId != null) {
+          otherParentId = sp.linkedMemberId;
+          break;
+        }
+      }
+    }
 
     final newMember = FamilyMember(
       id: _generateId('m'),
       name: name.trim(),
       gender: gender,
       parentId: parentId,
+      motherSpouseId: resolvedMotherSpouseId,
+      otherParentMemberId: otherParentId,
       title: _cleanOptional(title),
       birthYear: birthYear,
       deathYear: isDeceased ? deathYear : null,
@@ -583,6 +612,18 @@ class FamilyTreeController extends ChangeNotifier {
     if (!hasActiveFamily) return;
     final next = document.members.map((m) {
       if (m.id == updated.id) return updated;
+      // Keep intra-family spouse cached names in sync if this member was renamed.
+      if (m.spouses.any((s) => s.linkedMemberId == updated.id)) {
+        return m.copyWith(
+          spouses: m.spouses
+              .map(
+                (s) => s.linkedMemberId == updated.id
+                    ? s.copyWith(name: updated.displayNameWithTitle)
+                    : s,
+              )
+              .toList(),
+        );
+      }
       return m;
     }).toList();
     _replaceActiveDocument(document.copyWith(members: next));
@@ -591,27 +632,138 @@ class FamilyTreeController extends ChangeNotifier {
     _persist();
   }
 
-  void addSpouse({
+  /// Adds an external spouse (from outside the family tree).
+  SpouseInfo? addSpouse({
     required String memberId,
     required String spouseName,
     String? notes,
   }) {
     final member = _intel.memberById[memberId];
-    if (member == null || spouseName.trim().isEmpty) return;
+    if (member == null || spouseName.trim().isEmpty) return null;
     final spouse = SpouseInfo(
       id: _generateId('sp'),
       name: spouseName.trim(),
       notes: _cleanOptional(notes),
     );
     updateMember(member.copyWith(spouses: [...member.spouses, spouse]));
+    return spouse;
   }
 
+  /// Links TWO existing members inside the SAME family tree as spouses (bi-directional).
+  /// Returns null on success, or an Arabic validation error message.
+  String? linkIntraFamilySpouses({
+    required String memberAId,
+    required String memberBId,
+    String? notes,
+  }) {
+    if (!hasActiveFamily) return 'لا توجد عائلة مفتوحة.';
+    if (memberAId == memberBId) return 'لا يمكن ربط الفرد بنفسه.';
+    final memberA = _intel.memberById[memberAId];
+    final memberB = _intel.memberById[memberBId];
+    if (memberA == null || memberB == null) {
+      return 'تعذر العثور على أحد الزوجين في الشجرة.';
+    }
+    if (memberA.spouses.any((s) => s.linkedMemberId == memberBId)) {
+      return 'الزوجان مرتبطان بالفعل.';
+    }
+
+    final cleanNotes = _cleanOptional(notes);
+    final spouseForA = SpouseInfo(
+      id: _generateId('sp'),
+      name: memberB.displayNameWithTitle,
+      notes: cleanNotes,
+      linkedMemberId: memberB.id,
+    );
+    final spouseForB = SpouseInfo(
+      id: _generateId('sp'),
+      name: memberA.displayNameWithTitle,
+      notes: cleanNotes,
+      linkedMemberId: memberA.id,
+    );
+
+    final next = document.members.map((m) {
+      if (m.id == memberA.id) {
+        return m.copyWith(spouses: [...m.spouses, spouseForA]);
+      }
+      if (m.id == memberB.id) {
+        return m.copyWith(spouses: [...m.spouses, spouseForB]);
+      }
+      return m;
+    }).toList();
+
+    _replaceActiveDocument(document.copyWith(members: next));
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+    return null;
+  }
+
+  /// Removes a spouse entry (and automatically unlinks the reciprocal link if intra-family,
+  /// plus clears any child motherSpouseId referencing the removed spouse).
   void removeSpouse({required String memberId, required String spouseId}) {
     final member = _intel.memberById[memberId];
     if (member == null) return;
+
+    SpouseInfo? removed;
+    for (final s in member.spouses) {
+      if (s.id == spouseId) {
+        removed = s;
+        break;
+      }
+    }
+    if (removed == null) return;
+    final linkedOtherId = removed.linkedMemberId;
+
+    final next = document.members.map((m) {
+      var cur = m;
+      if (cur.id == memberId) {
+        cur = cur.copyWith(
+          spouses: cur.spouses.where((s) => s.id != spouseId).toList(),
+        );
+      } else if (linkedOtherId != null && cur.id == linkedOtherId) {
+        cur = cur.copyWith(
+          spouses: cur.spouses
+              .where((s) => s.linkedMemberId != memberId)
+              .toList(),
+        );
+      }
+
+      if (cur.parentId == memberId && cur.motherSpouseId == spouseId) {
+        cur = cur.copyWith(motherSpouseId: null, otherParentMemberId: null);
+      }
+      return cur;
+    }).toList();
+
+    _replaceActiveDocument(document.copyWith(members: next));
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+  }
+
+  /// Assigns or changes the mother (spouse of parent) for an existing child.
+  void assignChildMother({
+    required String childId,
+    String? motherSpouseId,
+  }) {
+    final child = _intel.memberById[childId];
+    if (child == null) return;
+    final cleanSpouseId = _cleanOptional(motherSpouseId);
+    String? otherParentId;
+    if (cleanSpouseId != null && child.parentId != null) {
+      final parent = _intel.memberById[child.parentId!];
+      if (parent != null) {
+        for (final sp in parent.spouses) {
+          if (sp.id == cleanSpouseId) {
+            otherParentId = sp.linkedMemberId;
+            break;
+          }
+        }
+      }
+    }
     updateMember(
-      member.copyWith(
-        spouses: member.spouses.where((s) => s.id != spouseId).toList(),
+      child.copyWith(
+        motherSpouseId: cleanSpouseId,
+        otherParentMemberId: otherParentId,
       ),
     );
   }

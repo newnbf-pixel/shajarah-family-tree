@@ -461,6 +461,36 @@ class PdfReportService {
                                   ..curveTo(sx, midY, ex, midY, ex, ey)
                                   ..strokePath();
                               }
+
+                              // Draw intra-family marriage connector arcs in rose dashed lines
+                              for (final mar in intel.intraFamilyMarriages) {
+                                final nA = layout.nodes[mar.memberAId];
+                                final nB = layout.nodes[mar.memberBId];
+                                if (nA == null || nB == null) continue;
+                                final aOnLeft = nA.center.dx <= nB.center.dx;
+                                final sx = (aOnLeft ? nA.rect.right : nA.rect.left) *
+                                        scale +
+                                    offsetX;
+                                final sy = size.y - (nA.center.dy * scale + offsetY);
+                                final ex = (aOnLeft ? nB.rect.left : nB.rect.right) *
+                                        scale +
+                                    offsetX;
+                                final ey = size.y - (nB.center.dy * scale + offsetY);
+                                final midX = (sx + ex) / 2;
+                                final lift = math.max(12.0, 28.0 * scale);
+                                final cy = math.max(sy, ey) + lift;
+                                canvas
+                                  ..saveContext()
+                                  ..setLineDashPattern([4, 3])
+                                  ..setStrokeColor(
+                                    const PdfColor.fromInt(0xFFDB2777),
+                                  )
+                                  ..setLineWidth(math.max(0.8, 1.5 * scale))
+                                  ..moveTo(sx, sy)
+                                  ..curveTo(midX, cy, midX, cy, ex, ey)
+                                  ..strokePath()
+                                  ..restoreContext();
+                              }
                             },
                           ),
                         ),
@@ -522,7 +552,7 @@ class PdfReportService {
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: primaryDark),
                   children: [
-                    _th('الزوج / المدينة'),
+                    _th('الأم / الزوج / المدينة'),
                     _th('الحالة / الميلاد'),
                     _th('سلسلة النسب'),
                     _th('الفرع'),
@@ -862,7 +892,22 @@ class PdfReportService {
                             : const PdfColor.fromInt(0xFF132A2E),
                       ),
                     ),
-                    if (m.lifespanText.isNotEmpty)
+                    if (meta.parentHasMultipleSpouses &&
+                        meta.motherName != null &&
+                        meta.motherName!.isNotEmpty)
+                      pw.Text(
+                        'الأم: ${meta.motherName}',
+                        maxLines: 1,
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: subSize,
+                          fontWeight: pw.FontWeight.bold,
+                          color: meta.motherBadgeColor != null
+                              ? _toPdfColor(meta.motherBadgeColor!)
+                              : const PdfColor.fromInt(0xFFDB2777),
+                        ),
+                      )
+                    else if (m.lifespanText.isNotEmpty)
                       pw.Text(
                         m.lifespanText,
                         maxLines: 1,
@@ -888,9 +933,16 @@ class PdfReportService {
     bool isEven,
   ) {
     final meta = intel.metaById[m.id];
-    final branchColor = meta != null ? _toPdfColor(meta.branchBaseColor) : PdfColors.black;
-    final spouseAndCity = [
-      if (m.spouses.isNotEmpty) m.spouses.map((s) => s.name).join('، '),
+    final branchColor =
+        meta != null ? _toPdfColor(meta.branchBaseColor) : PdfColors.black;
+    final spouseNames = m.spouses.map((s) {
+      final resolved = intel.resolveSpouseName(s);
+      return s.isFromSameFamily ? '$resolved (من العائلة)' : resolved;
+    }).toList();
+    final details = [
+      if (meta?.motherName != null && meta!.motherName!.isNotEmpty)
+        'الأم: ${meta.motherName}',
+      if (spouseNames.isNotEmpty) 'الزوج/ة: ${spouseNames.join('، ')}',
       if (m.city != null && m.city!.isNotEmpty) m.city!,
     ].join(' • ');
 
@@ -901,7 +953,7 @@ class PdfReportService {
             : const PdfColor.fromInt(0xFFFBF9F4),
       ),
       children: [
-        _td(spouseAndCity.isEmpty ? '-' : spouseAndCity),
+        _td(details.isEmpty ? '-' : details),
         _td(
           m.lifespanText.isNotEmpty
               ? m.lifespanText

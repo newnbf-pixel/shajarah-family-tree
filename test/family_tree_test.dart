@@ -225,6 +225,104 @@ void main() {
     });
   });
 
+  group('Intra-Family Marriage & Multi-Wife Mother Attribution', () {
+    test('links spouses inside the same family bi-directionally and distinguishes children by mother', () async {
+      final ctrl = FamilyTreeController();
+      ctrl.createFamily(
+        familyName: 'عائلة آل منصور',
+        rootName: 'منصور',
+        initialChildrenNames: ['عبدالله', 'محمد'],
+      );
+      final abdullah =
+          ctrl.document.members.firstWhere((m) => m.name == 'عبدالله');
+      final mohammed =
+          ctrl.document.members.firstWhere((m) => m.name == 'محمد');
+
+      final khalid = ctrl.addChild(
+        parentId: abdullah.id,
+        name: 'خالد',
+        gender: Gender.male,
+      );
+      final noura = ctrl.addChild(
+        parentId: mohammed.id,
+        name: 'نورة',
+        gender: Gender.female,
+      );
+
+      // 1. Link خالد and نورة (cousins inside the same family!) as spouses
+      final err = ctrl.linkIntraFamilySpouses(
+        memberAId: khalid.id,
+        memberBId: noura.id,
+        notes: 'الزوجة الأولى',
+      );
+      expect(err, isNull);
+      expect(ctrl.intel.intraFamilyMarriages.length, 1);
+      expect(ctrl.intel.areSpouses(khalid.id, noura.id), isTrue);
+
+      // Kinship calculator recognizes both marriage & blood relation
+      final kinship = ctrl.intel.computeKinship(khalid.id, noura.id);
+      expect(kinship?.relationshipTitle, contains('الزوجة'));
+      expect(kinship?.relationshipTitle, contains('ابنة العم'));
+
+      // 2. Add second (external) wife to خالد
+      final wife2 = ctrl.addSpouse(
+        memberId: khalid.id,
+        spouseName: 'حصة بنت سعد',
+        notes: 'الزوجة الثانية',
+      )!;
+      final refreshedKhalid = ctrl.intel.memberById[khalid.id]!;
+      final wife1 = refreshedKhalid.spouses
+          .firstWhere((s) => s.linkedMemberId == noura.id);
+
+      // 3. Add children attributed to Wife 2 first, then Wife 1, verify smart grouping & mother metadata
+      final fahad = ctrl.addChild(
+        parentId: khalid.id,
+        name: 'فهد',
+        gender: Gender.male,
+        motherSpouseId: wife2.id,
+      );
+      final omar = ctrl.addChild(
+        parentId: khalid.id,
+        name: 'عمر',
+        gender: Gender.male,
+        motherSpouseId: wife1.id,
+      );
+
+      expect(ctrl.intel.metaById[omar.id]?.parentHasMultipleSpouses, isTrue);
+      expect(ctrl.intel.metaById[omar.id]?.motherName, 'نورة');
+      expect(ctrl.intel.metaById[omar.id]?.motherLinkedMemberId, noura.id);
+      expect(ctrl.intel.metaById[fahad.id]?.motherName, 'حصة بنت سعد');
+      expect(ctrl.intel.metaById[fahad.id]?.motherLinkedMemberId, isNull);
+
+      // Verify distinct mother badge colors for Wife 1 vs Wife 2
+      expect(
+        ctrl.intel.metaById[omar.id]?.motherBadgeColor,
+        isNot(equals(ctrl.intel.metaById[fahad.id]?.motherBadgeColor)),
+      );
+
+      // Verify siblings are grouped logically by mother order (Wife 1's Omar before Wife 2's Fahad)
+      final khalidKids = ctrl.intel.childrenByParentId[khalid.id]!;
+      expect(khalidKids.first.id, omar.id);
+      expect(khalidKids.last.id, fahad.id);
+
+      // Verify linked mother's profile also lists her child Omar!
+      final nouraKids = ctrl.intel.childrenWhereMemberIsOtherParent(noura.id);
+      expect(nouraKids.map((c) => c.id), contains(omar.id));
+
+      // Verify PDF generation succeeds cleanly with intra-family marriages & multi-wife mother tags
+      final pdfBytes = await PdfReportService.buildFamilyTreeReportPdf(
+        intel: ctrl.intel,
+        pageFormat: PdfPageFormat.a4,
+      );
+      expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
+
+      // Verify reciprocal removal cleans both spouses and clears dangling mother link
+      ctrl.removeSpouse(memberId: khalid.id, spouseId: wife1.id);
+      expect(ctrl.intel.areSpouses(khalid.id, noura.id), isFalse);
+      expect(ctrl.intel.intraFamilyMarriages, isEmpty);
+    });
+  });
+
   testWidgets('ShajarahApp launches cleanly with empty state and zero preloaded data', (tester) async {
     final controller = FamilyTreeController();
     await tester.pumpWidget(ShajarahApp(controller: controller));

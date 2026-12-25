@@ -277,6 +277,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       _openKinshipSheet();
                     },
                   ),
+                  FilterChip(
+                    selected: ctrl.showMarriageArcs,
+                    avatar: Icon(
+                      Icons.favorite_rounded,
+                      size: 16,
+                      color: ctrl.showMarriageArcs ? Colors.pink.shade400 : null,
+                    ),
+                    label: const Text('خطوط التزاوج الداخلي'),
+                    onSelected: (_) => ctrl.toggleMarriageArcs(),
+                  ),
                   ActionChip(
                     avatar: Icon(
                       ctrl.isDarkMode

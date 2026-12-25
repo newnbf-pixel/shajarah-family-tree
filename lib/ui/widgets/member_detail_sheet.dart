@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
+import 'add_spouse_sheet.dart';
+import 'member_editor_sheet.dart';
 
 class MemberDetailSheet extends StatelessWidget {
   const MemberDetailSheet({
@@ -45,18 +47,21 @@ class MemberDetailSheet extends StatelessWidget {
             : null;
         final children =
             controller.intel.childrenByParentId[memberId] ?? const [];
+        final otherParentChildren =
+            controller.intel.childrenWhereMemberIsOtherParent(memberId);
         final isRoot = memberId == controller.document.rootId;
         final isBranchFocused = controller.focusedBranchAnchorId == memberId;
+        final hasMultipleSpouses = member.spouses.length > 1;
 
         return DraggableScrollableSheet(
-          initialChildSize: 0.72,
+          initialChildSize: 0.76,
           minChildSize: 0.45,
           maxChildSize: 0.94,
           expand: false,
           builder: (context, scrollController) {
             return Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF152226) : const Color(0xFFFAF8F3),
+                color: isDark ? const Color(0xFF161B22) : const Color(0xFFF8FAFC),
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
@@ -66,9 +71,9 @@ class MemberDetailSheet extends StatelessWidget {
                   const SizedBox(height: 10),
                   Container(
                     width: 44,
-                    height: 4.5,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.4),
+                      color: Colors.grey.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
@@ -81,17 +86,10 @@ class MemberDetailSheet extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                accent.withValues(alpha: isDark ? 0.30 : 0.14),
-                                accent.withValues(alpha: isDark ? 0.12 : 0.04),
-                              ],
-                              begin: AlignmentDirectional.topStart,
-                              end: AlignmentDirectional.bottomEnd,
-                            ),
+                            color: isDark ? const Color(0xFF1F2630) : Colors.white,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: accent.withValues(alpha: 0.4),
+                              color: accent.withValues(alpha: 0.35),
                             ),
                           ),
                           child: Column(
@@ -102,14 +100,15 @@ class MemberDetailSheet extends StatelessWidget {
                                   CircleAvatar(
                                     radius: 26,
                                     backgroundColor: accent,
-                                    child: Icon(
-                                      isRoot
-                                          ? Icons.workspace_premium_rounded
-                                          : (member.gender == Gender.female
-                                              ? Icons.person_2_rounded
-                                              : Icons.person_rounded),
-                                      color: Colors.white,
-                                      size: 28,
+                                    child: Text(
+                                      member.name.isNotEmpty
+                                          ? member.name.characters.first
+                                          : '؟',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -121,7 +120,7 @@ class MemberDetailSheet extends StatelessWidget {
                                         Text(
                                           member.displayNameWithTitle,
                                           style: const TextStyle(
-                                            fontSize: 20,
+                                            fontSize: 19,
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
@@ -148,12 +147,12 @@ class MemberDetailSheet extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                                spacing: 7,
+                                runSpacing: 7,
                                 children: [
                                   _InfoChip(
                                     icon: Icons.tag_rounded,
-                                    label: 'الرمز النسبي: ${meta.lineageCode}',
+                                    label: 'الرمز: ${meta.lineageCode}',
                                     color: accent,
                                   ),
                                   _InfoChip(
@@ -166,6 +165,26 @@ class MemberDetailSheet extends StatelessWidget {
                                     label: meta.activeBranchName,
                                     color: accent,
                                   ),
+                                  if (meta.motherName != null &&
+                                      meta.motherName!.isNotEmpty)
+                                    GestureDetector(
+                                      onTap: meta.motherLinkedMemberId != null
+                                          ? () {
+                                              Navigator.pop(context);
+                                              onJumpToMember(
+                                                meta.motherLinkedMemberId!,
+                                              );
+                                            }
+                                          : null,
+                                      child: _InfoChip(
+                                        icon: Icons.favorite_rounded,
+                                        label: parent?.gender == Gender.female
+                                            ? 'الأب: ${meta.motherName}'
+                                            : 'الأم: ${meta.motherName}${meta.motherLinkedMemberId != null ? ' ↗' : ''}',
+                                        color: meta.motherBadgeColor ??
+                                            Colors.pink.shade400,
+                                      ),
+                                    ),
                                   if (member.lifespanText.isNotEmpty)
                                     _InfoChip(
                                       icon: Icons.calendar_today_rounded,
@@ -189,24 +208,33 @@ class MemberDetailSheet extends StatelessWidget {
 
                         const SizedBox(height: 14),
 
-                        // Quick Action Grid
+                        // Quick Actions
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             FilledButton.icon(
                               onPressed: onAddChild,
-                              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.person_add_alt_1_rounded,
+                                size: 18,
+                              ),
                               label: const Text('إضافة ابن / ابنة'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: accent,
                               ),
                             ),
                             OutlinedButton.icon(
-                              onPressed: () =>
-                                  _showAddSpouseDialog(context, member),
-                              icon: const Icon(Icons.favorite_border_rounded, size: 18),
-                              label: const Text('إضافة زوج/ة'),
+                              onPressed: () => _openAddSpouseSheet(context),
+                              icon: const Icon(
+                                Icons.favorite_border_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                member.gender == Gender.male
+                                    ? 'إضافة / ربط زوجة'
+                                    : 'إضافة / ربط زوج',
+                              ),
                             ),
                             OutlinedButton.icon(
                               onPressed: () {
@@ -228,13 +256,16 @@ class MemberDetailSheet extends StatelessWidget {
                             OutlinedButton.icon(
                               onPressed: onCompareKinship,
                               icon: const Icon(Icons.hub_rounded, size: 18),
-                              label: const Text('حساب صلة القرابة'),
+                              label: const Text('حساب القرابة'),
                             ),
                             if (isRoot)
                               OutlinedButton.icon(
                                 onPressed: onPromoteNewRoot,
-                                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                                label: const Text('إضافة أب أعلى (توسع للأعلى)'),
+                                icon: const Icon(
+                                  Icons.arrow_upward_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('إضافة أب أعلى'),
                               ),
                           ],
                         ),
@@ -242,132 +273,281 @@ class MemberDetailSheet extends StatelessWidget {
                         if (member.notes != null &&
                             member.notes!.trim().isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          _SectionHeader(title: 'نبذة وسيرة مختصرة', icon: Icons.notes_rounded),
+                          const _SectionHeader(
+                            title: 'نبذة وملاحظات',
+                            icon: Icons.notes_rounded,
+                          ),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF1D2D32)
+                                  ? const Color(0xFF1F2630)
                                   : Colors.white,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               member.notes!,
-                              style: const TextStyle(height: 1.5, fontSize: 13.5),
+                              style:
+                                  const TextStyle(height: 1.5, fontSize: 13.5),
                             ),
                           ),
                         ],
 
-                        if (member.phone != null &&
-                            member.phone!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          ListTile(
-                            dense: true,
-                            tileColor:
-                                isDark ? const Color(0xFF1D2D32) : Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            leading: Icon(Icons.phone_rounded, color: accent),
-                            title: Text(member.phone!),
-                            subtitle: const Text('رقم التواصل'),
-                          ),
-                        ],
-
-                        // Parent card
-                        if (parent != null) ...[
+                        // Parents Section (Father + Mother)
+                        if (parent != null || meta.motherName != null) ...[
                           const SizedBox(height: 16),
                           const _SectionHeader(
-                            title: 'الوالد في الشجرة',
+                            title: 'الوالدان',
                             icon: Icons.north_rounded,
                           ),
                           const SizedBox(height: 6),
-                          ListTile(
-                            tileColor:
-                                isDark ? const Color(0xFF1D2D32) : Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                          if (parent != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: ListTile(
+                                dense: true,
+                                tileColor: isDark
+                                    ? const Color(0xFF1F2630)
+                                    : Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                leading: CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor:
+                                      accent.withValues(alpha: 0.16),
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    color: accent,
+                                    size: 18,
+                                  ),
+                                ),
+                                title: Text(
+                                  parent.displayNameWithTitle,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  parent.gender == Gender.female
+                                      ? 'الأم'
+                                      : 'الأب',
+                                ),
+                                trailing:
+                                    const Icon(Icons.chevron_left_rounded),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  onJumpToMember(parent.id);
+                                },
+                              ),
                             ),
-                            leading: CircleAvatar(
-                              backgroundColor: accent.withValues(alpha: 0.16),
-                              child: Icon(Icons.person_rounded, color: accent),
+                          if (meta.motherName != null)
+                            ListTile(
+                              dense: true,
+                              tileColor: isDark
+                                  ? const Color(0xFF1F2630)
+                                  : Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: (meta.motherBadgeColor ??
+                                          Colors.pink.shade400)
+                                      .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              leading: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: (meta.motherBadgeColor ??
+                                        Colors.pink.shade400)
+                                    .withValues(alpha: 0.16),
+                                child: Icon(
+                                  Icons.favorite_rounded,
+                                  color: meta.motherBadgeColor ??
+                                      Colors.pink.shade400,
+                                  size: 17,
+                                ),
+                              ),
+                              title: Text(
+                                meta.motherName!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Text(
+                                meta.motherLinkedMemberId != null
+                                    ? 'الأم • من نفس العائلة (اضغط للانتقال)'
+                                    : 'الأم',
+                              ),
+                              trailing: meta.motherLinkedMemberId != null
+                                  ? const Icon(Icons.chevron_left_rounded)
+                                  : null,
+                              onTap: meta.motherLinkedMemberId != null
+                                  ? () {
+                                      Navigator.pop(context);
+                                      onJumpToMember(
+                                        meta.motherLinkedMemberId!,
+                                      );
+                                    }
+                                  : null,
                             ),
-                            title: Text(
-                              parent.displayNameWithTitle,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            trailing: const Icon(Icons.chevron_left_rounded),
-                            onTap: () {
-                              Navigator.pop(context);
-                              onJumpToMember(parent.id);
-                            },
-                          ),
                         ],
 
-                        // Spouses Section
+                        // Spouses Section (with intra-family link badges & children counts!)
                         const SizedBox(height: 16),
-                        _SectionHeader(
-                          title: 'الأزواج / الزوجات (${member.spouses.length})',
-                          icon: Icons.favorite_rounded,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _SectionHeader(
+                                title: member.gender == Gender.male
+                                    ? 'الزوجات (${member.spouses.length})'
+                                    : 'الأزواج (${member.spouses.length})',
+                                icon: Icons.favorite_rounded,
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _openAddSpouseSheet(context),
+                              icon: const Icon(Icons.add_rounded, size: 17),
+                              label: const Text('إضافة / ربط'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
                         if (member.spouses.isEmpty)
                           Text(
-                            'لم تتم إضافة زوج أو زوجة بعد.',
+                            'لم تتم إضافة زوج أو زوجة بعد — يمكنك الربط مع فرد من نفس العائلة أو إضافة اسم خارجي.',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: isDark ? Colors.white54 : Colors.black45,
                             ),
                           )
                         else
-                          ...member.spouses.map(
-                            (sp) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
+                          ...member.spouses.map((sp) {
+                            final spColor = controller.intel
+                                .spouseBadgeColor(memberId, sp.id);
+                            final spName =
+                                controller.intel.resolveSpouseName(sp);
+                            final kidsCount = controller.intel
+                                .childrenOfSpouse(memberId, sp.id)
+                                .length;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 7),
                               child: ListTile(
                                 dense: true,
                                 tileColor: isDark
-                                    ? const Color(0xFF1D2D32)
+                                    ? const Color(0xFF1F2630)
                                     : Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                leading: Icon(
-                                  Icons.favorite_rounded,
-                                  color: Colors.pink.shade400,
-                                  size: 20,
-                                ),
-                                title: Text(
-                                  sp.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                  borderRadius: BorderRadius.circular(13),
+                                  side: BorderSide(
+                                    color: spColor.withValues(alpha: 0.35),
                                   ),
                                 ),
-                                subtitle: sp.notes != null
-                                    ? Text(sp.notes!)
+                                leading: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: spColor.withValues(alpha: 0.16),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    sp.isFromSameFamily
+                                        ? Icons.link_rounded
+                                        : Icons.favorite_rounded,
+                                    color: spColor,
+                                    size: 18,
+                                  ),
+                                ),
+                                title: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        spName,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    if (sp.isFromSameFamily) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0D9488)
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'من العائلة',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0D9488),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                subtitle: Text(
+                                  [
+                                    if (hasMultipleSpouses || kidsCount > 0)
+                                      'أبناؤها: $kidsCount',
+                                    if (sp.notes != null &&
+                                        sp.notes!.isNotEmpty)
+                                      sp.notes!,
+                                  ].join(' • '),
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (sp.linkedMemberId != null)
+                                      IconButton(
+                                        tooltip: 'الانتقال لملفها في الشجرة',
+                                        icon: const Icon(
+                                          Icons.open_in_new_rounded,
+                                          size: 18,
+                                        ),
+                                        onPressed: () {
+                                          Navigator.pop(context);
+                                          onJumpToMember(sp.linkedMemberId!);
+                                        },
+                                      ),
+                                    IconButton(
+                                      tooltip: 'إزالة',
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () => controller.removeSpouse(
+                                        memberId: memberId,
+                                        spouseId: sp.id,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                onTap: sp.linkedMemberId != null
+                                    ? () {
+                                        Navigator.pop(context);
+                                        onJumpToMember(sp.linkedMemberId!);
+                                      }
                                     : null,
-                                trailing: IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 19,
-                                  ),
-                                  onPressed: () => controller.removeSpouse(
-                                    memberId: memberId,
-                                    spouseId: sp.id,
-                                  ),
-                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          }),
 
-                        // Direct Children Section
+                        // Direct Children Section — Grouped clearly by Mother when father has 2+ wives!
                         const SizedBox(height: 16),
                         _SectionHeader(
                           title:
                               'الأبناء المباشرون (${children.length}) • إجمالي الذرية (${meta.totalDescendantsCount})',
                           icon: Icons.groups_rounded,
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         if (children.isEmpty)
                           Text(
                             'لا يوجد أبناء مضافون حالياً — اضغط "إضافة ابن / ابنة" لتوسيع هذا الفرع.',
@@ -376,57 +556,61 @@ class MemberDetailSheet extends StatelessWidget {
                               color: isDark ? Colors.white54 : Colors.black45,
                             ),
                           )
-                        else
-                          ...children.map((kid) {
-                            final kidMeta = controller.intel.metaById[kid.id];
-                            final kidColor = controller.intel.resolveNodeColor(
-                              kid.id,
-                              controller.colorMode,
+                        else if (hasMultipleSpouses) ...[
+                          // Grouped by each wife cleanly!
+                          for (final sp in member.spouses) ...[
+                            _buildWifeChildrenGroup(
+                              context: context,
+                              father: member,
+                              spouse: sp,
+                              kids: controller.intel
+                                  .childrenOfSpouse(memberId, sp.id),
                               isDark: isDark,
-                            );
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: ListTile(
-                                tileColor: isDark
-                                    ? const Color(0xFF1D2D32)
-                                    : Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: BorderSide(
-                                    color: kidColor.withValues(alpha: 0.25),
-                                  ),
-                                ),
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      kidColor.withValues(alpha: 0.16),
-                                  child: Text(
-                                    kidMeta?.lineageCode ?? '',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: kidColor,
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  kid.displayNameWithTitle,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${kid.gender.childLabel}${kidMeta != null && kidMeta.totalDescendantsCount > 0 ? ' • الذرية: ${kidMeta.totalDescendantsCount}' : ''}',
-                                ),
-                                trailing: const Icon(Icons.chevron_left_rounded),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  onJumpToMember(kid.id);
-                                },
-                              ),
-                            );
-                          }),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          // Unassigned mother group (if any children don't have mother selected yet)
+                          if (controller.intel
+                              .childrenOfSpouse(memberId, null)
+                              .isNotEmpty)
+                            _buildUnassignedChildrenGroup(
+                              context: context,
+                              father: member,
+                              kids: controller.intel
+                                  .childrenOfSpouse(memberId, null),
+                              isDark: isDark,
+                            ),
+                        ] else ...[
+                          for (final kid in children)
+                            _buildChildTile(
+                              context: context,
+                              kid: kid,
+                              father: member,
+                              isDark: isDark,
+                              showAssignMotherBtn: false,
+                            ),
+                        ],
 
-                        // Delete action (disabled for root)
+                        // Children where this member is linked as the OTHER parent (e.g. intra-family Mother!)
+                        if (otherParentChildren.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _SectionHeader(
+                            title:
+                                'أبناء من الزواج داخل العائلة (${otherParentChildren.length})',
+                            icon: Icons.family_restroom_rounded,
+                          ),
+                          const SizedBox(height: 6),
+                          for (final kid in otherParentChildren)
+                            _buildChildTile(
+                              context: context,
+                              kid: kid,
+                              father: member,
+                              isDark: isDark,
+                              showAssignMotherBtn: false,
+                            ),
+                        ],
+
+                        // Delete action
                         if (!isRoot) ...[
                           const SizedBox(height: 22),
                           TextButton.icon(
@@ -455,62 +639,259 @@ class MemberDetailSheet extends StatelessWidget {
     );
   }
 
-  Future<void> _showAddSpouseDialog(
-    BuildContext context,
-    FamilyMember member,
-  ) async {
-    final nameCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
+  Widget _buildWifeChildrenGroup({
+    required BuildContext context,
+    required FamilyMember father,
+    required SpouseInfo spouse,
+    required List<FamilyMember> kids,
+    required bool isDark,
+  }) {
+    final spColor = controller.intel.spouseBadgeColor(father.id, spouse.id);
+    final spName = controller.intel.resolveSpouseName(spouse);
 
-    final confirmed = await showDialog<bool>(
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: spColor.withValues(alpha: isDark ? 0.12 : 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: spColor.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: spColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'أبناء الزوجة: $spName (${kids.length})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: spColor,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => MemberEditorSheet(
+                      controller: controller,
+                      mode: MemberEditorMode.addChild,
+                      targetMemberId: father.id,
+                      initialMotherSpouseId: spouse.id,
+                    ),
+                  );
+                },
+                icon: Icon(Icons.add_rounded, size: 16, color: spColor),
+                label: Text(
+                  'إضافة ابن لها',
+                  style: TextStyle(fontSize: 11.5, color: spColor),
+                ),
+              ),
+            ],
+          ),
+          if (kids.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                'لم يُنسب أبناء لهذه الزوجة بعد.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: isDark ? Colors.white54 : Colors.black45,
+                ),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 6),
+            for (final kid in kids)
+              _buildChildTile(
+                context: context,
+                kid: kid,
+                father: father,
+                isDark: isDark,
+                showAssignMotherBtn: true,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnassignedChildrenGroup({
+    required BuildContext context,
+    required FamilyMember father,
+    required List<FamilyMember> kids,
+    required bool isDark,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'أبناء لم تُحدد أمهم بعد (${kids.length})',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              color: Colors.grey,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final kid in kids)
+            _buildChildTile(
+              context: context,
+              kid: kid,
+              father: father,
+              isDark: isDark,
+              showAssignMotherBtn: true,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChildTile({
+    required BuildContext context,
+    required FamilyMember kid,
+    required FamilyMember father,
+    required bool isDark,
+    required bool showAssignMotherBtn,
+  }) {
+    final kidMeta = controller.intel.metaById[kid.id];
+    final kidColor = controller.intel.resolveNodeColor(
+      kid.id,
+      controller.colorMode,
+      isDark: isDark,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        dense: true,
+        tileColor: isDark ? const Color(0xFF1F2630) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: kidColor.withValues(alpha: 0.22)),
+        ),
+        leading: CircleAvatar(
+          radius: 17,
+          backgroundColor: kidColor.withValues(alpha: 0.15),
+          child: Text(
+            kidMeta?.lineageCode ?? '',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: kidColor,
+            ),
+          ),
+        ),
+        title: Text(
+          kid.displayNameWithTitle,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          '${kid.gender.childLabel}${kidMeta != null && kidMeta.totalDescendantsCount > 0 ? ' • الذرية: ${kidMeta.totalDescendantsCount}' : ''}',
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showAssignMotherBtn)
+              IconButton(
+                tooltip: 'تحديد أو تغيير الأم',
+                icon: Icon(
+                  Icons.swap_horiz_rounded,
+                  size: 19,
+                  color: Colors.pink.shade400,
+                ),
+                onPressed: () =>
+                    _showQuickAssignMotherDialog(context, father, kid),
+              ),
+            const Icon(Icons.chevron_left_rounded),
+          ],
+        ),
+        onTap: () {
+          Navigator.pop(context);
+          onJumpToMember(kid.id);
+        },
+      ),
+    );
+  }
+
+  Future<void> _openAddSpouseSheet(BuildContext context) async {
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AddSpouseSheet(
+        controller: controller,
+        memberId: memberId,
+      ),
+    );
+  }
+
+  Future<void> _showQuickAssignMotherDialog(
+    BuildContext context,
+    FamilyMember father,
+    FamilyMember child,
+  ) async {
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          member.gender == Gender.male ? 'إضافة زوجة' : 'إضافة زوج',
-        ),
+        title: Text('تحديد أم «${child.name}»'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'الاسم الكامل',
-                hintText: 'مثال: نورة بنت سعد',
+            for (final sp in father.spouses)
+              ListTile(
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 10,
+                  backgroundColor:
+                      controller.intel.spouseBadgeColor(father.id, sp.id),
+                ),
+                title: Text(controller.intel.resolveSpouseName(sp)),
+                trailing: child.motherSpouseId == sp.id
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF0D9488))
+                    : null,
+                onTap: () {
+                  controller.assignChildMother(
+                    childId: child.id,
+                    motherSpouseId: sp.id,
+                  );
+                  Navigator.pop(ctx);
+                },
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: notesCtrl,
-              decoration: const InputDecoration(
-                labelText: 'ملاحظات (اختياري)',
-                hintText: 'مثال: رحمها الله أو العائلة',
-              ),
-            ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('إضافة'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
           ),
         ],
       ),
     );
-
-    if (confirmed == true && nameCtrl.text.trim().isNotEmpty) {
-      controller.addSpouse(
-        memberId: member.id,
-        spouseName: nameCtrl.text,
-        notes: notesCtrl.text,
-      );
-    }
-    nameCtrl.dispose();
-    notesCtrl.dispose();
   }
 
   Future<void> _confirmDelete(
@@ -559,7 +940,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 17, color: Theme.of(context).colorScheme.secondary),
+        Icon(icon, size: 17, color: const Color(0xFF0D9488)),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
@@ -593,8 +974,8 @@ class _InfoChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: isDark
-            ? Colors.black.withValues(alpha: 0.28)
-            : Colors.white.withValues(alpha: 0.85),
+            ? Colors.white.withValues(alpha: 0.06)
+            : color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),

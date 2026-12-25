@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/family_models.dart';
 import '../../state/family_tree_controller.dart';
 import '../../theme/app_theme.dart';
+import 'add_spouse_sheet.dart';
 
 enum MemberEditorMode {
   addChild,
@@ -16,6 +17,7 @@ class MemberEditorSheet extends StatefulWidget {
     required this.controller,
     required this.mode,
     this.targetMemberId,
+    this.initialMotherSpouseId,
   });
 
   final FamilyTreeController controller;
@@ -23,6 +25,9 @@ class MemberEditorSheet extends StatefulWidget {
 
   /// Parent ID when [mode] == addChild, or existing Member ID when editing.
   final String? targetMemberId;
+
+  /// Optional pre-selected mother spouse ID when adding a child under a specific wife.
+  final String? initialMotherSpouseId;
 
   @override
   State<MemberEditorSheet> createState() => _MemberEditorSheetState();
@@ -43,9 +48,21 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
   bool _isDeceased = false;
   bool _isBranchAnchor = false;
   int? _customColorValue;
+  String? _motherSpouseId;
 
   FamilyMember? _existing;
   bool _isPrimaryBranchLevel = false;
+
+  String? get _parentIdForMother {
+    if (widget.mode == MemberEditorMode.addChild) return widget.targetMemberId;
+    if (widget.mode == MemberEditorMode.editExisting) return _existing?.parentId;
+    return null;
+  }
+
+  FamilyMember? get _parentMember {
+    final pid = _parentIdForMother;
+    return pid != null ? widget.controller.intel.memberById[pid] : null;
+  }
 
   @override
   void initState() {
@@ -55,9 +72,15 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
       _existing = widget.controller.intel.memberById[widget.targetMemberId!];
       final meta = widget.controller.intel.metaById[widget.targetMemberId!];
       _isPrimaryBranchLevel = meta?.generation == 2;
+      _motherSpouseId = _existing?.motherSpouseId;
     } else if (widget.mode == MemberEditorMode.addChild) {
       _isPrimaryBranchLevel =
           widget.targetMemberId == widget.controller.document.rootId;
+      _motherSpouseId = widget.initialMotherSpouseId;
+      final parent = _parentMember;
+      if (_motherSpouseId == null && parent != null && parent.spouses.length == 1) {
+        _motherSpouseId = parent.spouses.first.id;
+      }
     }
 
     _nameCtrl = TextEditingController(text: _existing?.name ?? '');
@@ -118,6 +141,7 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
           parentId: widget.targetMemberId!,
           name: _nameCtrl.text,
           gender: _gender,
+          motherSpouseId: _motherSpouseId,
           title: _titleCtrl.text,
           birthYear: birthYear,
           deathYear: deathYear,
@@ -132,10 +156,22 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
         break;
       case MemberEditorMode.editExisting:
         if (_existing != null) {
+          String? otherParentId;
+          final parent = _parentMember;
+          if (_motherSpouseId != null && parent != null) {
+            for (final sp in parent.spouses) {
+              if (sp.id == _motherSpouseId) {
+                otherParentId = sp.linkedMemberId;
+                break;
+              }
+            }
+          }
           widget.controller.updateMember(
             _existing!.copyWith(
               name: _nameCtrl.text.trim(),
               gender: _gender,
+              motherSpouseId: _motherSpouseId,
+              otherParentMemberId: otherParentId,
               title: _titleCtrl.text.trim().isEmpty
                   ? null
                   : _titleCtrl.text.trim(),
@@ -279,6 +315,13 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
                         ),
                       ],
                     ),
+
+                    // Mother / Spouse selector (especially valuable when father has 2+ wives!)
+                    if (_parentMember != null) ...[
+                      const SizedBox(height: 12),
+                      _buildMotherSelector(context, _parentMember!, isDark),
+                    ],
+
                     const SizedBox(height: 12),
 
                     Row(
@@ -512,6 +555,135 @@ class _MemberEditorSheetState extends State<MemberEditorSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMotherSelector(
+    BuildContext context,
+    FamilyMember parent,
+    bool isDark,
+  ) {
+    final parentSpouses = parent.spouses;
+    final secondParentLabel =
+        parent.gender == Gender.male ? 'الأم (الزوجة)' : 'الأب (الزوج)';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: parentSpouses.length > 1
+              ? Colors.pink.shade400.withValues(alpha: 0.45)
+              : Colors.grey.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.favorite_rounded,
+                size: 16,
+                color: Colors.pink.shade400,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  parentSpouses.length > 1
+                      ? 'تحديد $secondParentLabel (لتعدد الزوجات لدى ${parent.name})'
+                      : secondParentLabel,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: () async {
+                  final beforeCount = parent.spouses.length;
+                  await showModalBottomSheet<bool>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => AddSpouseSheet(
+                      controller: widget.controller,
+                      memberId: parent.id,
+                    ),
+                  );
+                  if (!mounted) return;
+                  final refreshed = widget.controller.intel.memberById[parent.id];
+                  setState(() {
+                    if (refreshed != null &&
+                        refreshed.spouses.length > beforeCount) {
+                      _motherSpouseId = refreshed.spouses.last.id;
+                    }
+                  });
+                },
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: Text(
+                  parent.gender == Gender.male ? 'إضافة زوجة' : 'إضافة زوج',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+          ),
+          if (parentSpouses.isEmpty)
+            Text(
+              'لم تُضف زوجة لـ ${parent.name} بعد — يمكنك إضافتها الآن أو لاحقاً.',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? Colors.white60 : Colors.black54,
+              ),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final sp in parentSpouses)
+                  Builder(
+                    builder: (context) {
+                      final color = widget.controller.intel
+                          .spouseBadgeColor(parent.id, sp.id);
+                      final selected = _motherSpouseId == sp.id;
+                      final name = widget.controller.intel.resolveSpouseName(sp);
+                      return ChoiceChip(
+                        selected: selected,
+                        selectedColor: color,
+                        avatar: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: selected ? Colors.white : color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        label: Text(
+                          sp.isFromSameFamily ? '$name (من العائلة)' : name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? Colors.white : null,
+                          ),
+                        ),
+                        onSelected: (v) => setState(
+                          () => _motherSpouseId = v ? sp.id : null,
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

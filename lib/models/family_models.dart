@@ -77,21 +77,32 @@ class SpouseInfo {
     required this.id,
     required this.name,
     this.notes,
+    this.linkedMemberId,
   });
 
   final String id;
   final String name;
   final String? notes;
 
+  /// If non-null, this spouse is an existing member in the SAME family tree.
+  final String? linkedMemberId;
+
+  bool get isFromSameFamily =>
+      linkedMemberId != null && linkedMemberId!.isNotEmpty;
+
   SpouseInfo copyWith({
     String? id,
     String? name,
-    String? notes,
+    Object? notes = _sentinel,
+    Object? linkedMemberId = _sentinel,
   }) {
     return SpouseInfo(
       id: id ?? this.id,
       name: name ?? this.name,
-      notes: notes ?? this.notes,
+      notes: notes == _sentinel ? this.notes : notes as String?,
+      linkedMemberId: linkedMemberId == _sentinel
+          ? this.linkedMemberId
+          : linkedMemberId as String?,
     );
   }
 
@@ -99,6 +110,8 @@ class SpouseInfo {
         'id': id,
         'name': name,
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
+        if (linkedMemberId != null && linkedMemberId!.isNotEmpty)
+          'linkedMemberId': linkedMemberId,
       };
 
   factory SpouseInfo.fromJson(Map<String, dynamic> json) {
@@ -106,6 +119,7 @@ class SpouseInfo {
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       notes: json['notes']?.toString(),
+      linkedMemberId: json['linkedMemberId']?.toString(),
     );
   }
 }
@@ -116,6 +130,8 @@ class FamilyMember {
     required this.name,
     required this.gender,
     this.parentId,
+    this.motherSpouseId,
+    this.otherParentMemberId,
     this.title,
     this.birthYear,
     this.deathYear,
@@ -134,6 +150,13 @@ class FamilyMember {
   final String name;
   final Gender gender;
   final String? parentId;
+
+  /// References the specific [SpouseInfo.id] on the parent's [spouses] list
+  /// identifying this child's mother (or second parent) — essential when a father has 2+ wives.
+  final String? motherSpouseId;
+
+  /// Optional direct [FamilyMember.id] of the mother (or second parent) when both parents are in the same tree.
+  final String? otherParentMemberId;
 
   /// Optional honorific or Kunya (e.g., "الشيخ", "د.", "أبو محمد").
   final String? title;
@@ -170,7 +193,9 @@ class FamilyMember {
       return isDeceased ? gender.deceasedHonorific : '';
     }
     if (birthYear != null && (isDeceased || deathYear != null)) {
-      return deathYear != null ? '$birthYear - $deathYear' : '$birthYear - ${gender.deceasedHonorific}';
+      return deathYear != null
+          ? '$birthYear - $deathYear'
+          : '$birthYear - ${gender.deceasedHonorific}';
     }
     if (birthYear != null) {
       return 'مواليد $birthYear';
@@ -183,6 +208,8 @@ class FamilyMember {
     String? name,
     Gender? gender,
     Object? parentId = _sentinel,
+    Object? motherSpouseId = _sentinel,
+    Object? otherParentMemberId = _sentinel,
     Object? title = _sentinel,
     Object? birthYear = _sentinel,
     Object? deathYear = _sentinel,
@@ -201,6 +228,12 @@ class FamilyMember {
       name: name ?? this.name,
       gender: gender ?? this.gender,
       parentId: parentId == _sentinel ? this.parentId : parentId as String?,
+      motherSpouseId: motherSpouseId == _sentinel
+          ? this.motherSpouseId
+          : motherSpouseId as String?,
+      otherParentMemberId: otherParentMemberId == _sentinel
+          ? this.otherParentMemberId
+          : otherParentMemberId as String?,
       title: title == _sentinel ? this.title : title as String?,
       birthYear: birthYear == _sentinel ? this.birthYear : birthYear as int?,
       deathYear: deathYear == _sentinel ? this.deathYear : deathYear as int?,
@@ -224,6 +257,10 @@ class FamilyMember {
         'name': name,
         'gender': gender.name,
         'parentId': parentId,
+        if (motherSpouseId != null && motherSpouseId!.isNotEmpty)
+          'motherSpouseId': motherSpouseId,
+        if (otherParentMemberId != null && otherParentMemberId!.isNotEmpty)
+          'otherParentMemberId': otherParentMemberId,
         if (title != null && title!.isNotEmpty) 'title': title,
         if (birthYear != null) 'birthYear': birthYear,
         if (deathYear != null) 'deathYear': deathYear,
@@ -247,6 +284,8 @@ class FamilyMember {
       name: json['name']?.toString() ?? '',
       gender: Gender.fromString(json['gender']?.toString()),
       parentId: json['parentId']?.toString(),
+      motherSpouseId: json['motherSpouseId']?.toString(),
+      otherParentMemberId: json['otherParentMemberId']?.toString(),
       title: json['title']?.toString(),
       birthYear: (json['birthYear'] as num?)?.toInt(),
       deathYear: (json['deathYear'] as num?)?.toInt(),
@@ -355,6 +394,10 @@ class MemberComputedMeta {
     required this.totalDescendantsCount,
     required this.ancestorIds,
     required this.fullPaternalLineage,
+    this.motherName,
+    this.motherLinkedMemberId,
+    this.motherBadgeColor,
+    this.parentHasMultipleSpouses = false,
   });
 
   final String memberId;
@@ -388,6 +431,31 @@ class MemberComputedMeta {
 
   /// Arabic lineage string (e.g. "محمد بن خالد بن عبدالله بن منصور").
   final String fullPaternalLineage;
+
+  /// Resolved display name of this member's mother (or second parent), if assigned.
+  final String? motherName;
+
+  /// Member ID of the mother if she is also an existing member of the same family tree.
+  final String? motherLinkedMemberId;
+
+  /// Distinct visual badge color for this mother among the father's wives.
+  final Color? motherBadgeColor;
+
+  /// True when this member's parent has 2 or more spouses (triggers clear mother badge on tree card).
+  final bool parentHasMultipleSpouses;
+}
+
+/// Represents a verified marriage link between two existing members of the same family tree.
+class IntraFamilyMarriage {
+  const IntraFamilyMarriage({
+    required this.memberAId,
+    required this.memberBId,
+    this.notes,
+  });
+
+  final String memberAId;
+  final String memberBId;
+  final String? notes;
 }
 
 /// Summary of a primary or promoted family branch for the Smart Branch Bar & Branch Manager.

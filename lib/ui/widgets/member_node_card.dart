@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/family_models.dart';
 
 /// Clean, uncluttered, high-readability family member card designed for mobile screens.
+/// Displays a crisp color-coded mother badge when a child's father has 2+ wives,
+/// and shows intra-family marriage indicators clearly.
 class MemberNodeCard extends StatelessWidget {
   const MemberNodeCard({
     super.key,
@@ -47,6 +49,8 @@ class MemberNodeCard extends StatelessWidget {
 
     final isRoot = meta.generation == 1;
     final hasChildren = meta.directChildrenCount > 0;
+    final hasIntraFamilySpouse =
+        member.spouses.any((s) => s.isFromSameFamily);
 
     final borderColor = isSelected
         ? accentColor
@@ -59,6 +63,12 @@ class MemberNodeCard extends StatelessWidget {
         : member.isDeceased
             ? '${meta.lineageCode} • ${member.gender.deceasedHonorific}'
             : '${meta.lineageCode} • ${meta.activeBranchName}';
+
+    // Show mother tag prominently whenever the father has 2+ wives!
+    final showMotherPill = meta.parentHasMultipleSpouses &&
+        meta.motherName != null &&
+        meta.motherName!.isNotEmpty;
+    final motherColor = meta.motherBadgeColor ?? Colors.pink.shade400;
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
@@ -101,8 +111,8 @@ class MemberNodeCard extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+                          horizontal: 9,
+                          vertical: 6,
                         ),
                         child: Row(
                           children: [
@@ -111,8 +121,8 @@ class MemberNodeCard extends StatelessWidget {
                               clipBehavior: Clip.none,
                               children: [
                                 Container(
-                                  width: 38,
-                                  height: 38,
+                                  width: 36,
+                                  height: 36,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: accentColor.withValues(
@@ -123,7 +133,7 @@ class MemberNodeCard extends StatelessWidget {
                                   child: Text(
                                     _initial,
                                     style: TextStyle(
-                                      fontSize: 16,
+                                      fontSize: 15.5,
                                       fontWeight: FontWeight.w800,
                                       color: accentColor,
                                     ),
@@ -152,9 +162,9 @@ class MemberNodeCard extends StatelessWidget {
                                   ),
                               ],
                             ),
-                            const SizedBox(width: 9),
+                            const SizedBox(width: 8),
 
-                            // Clean Name & single-line metadata
+                            // Clean Name, metadata & mother/spouse line
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -165,34 +175,90 @@ class MemberNodeCard extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 14.5,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w800,
                                       color: textColor,
                                       height: 1.15,
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   Text(
                                     subtitleText,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.w600,
                                       color: mutedColor,
                                     ),
                                   ),
-                                  if (member.spouses.isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '♥ ${member.spouses.first.name}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        color: Colors.pink.shade400,
-                                        fontWeight: FontWeight.w600,
+                                  if (showMotherPill) ...[
+                                    const SizedBox(height: 3),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1.5,
                                       ),
+                                      decoration: BoxDecoration(
+                                        color: motherColor.withValues(
+                                          alpha: isDark ? 0.22 : 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 5.5,
+                                            height: 5.5,
+                                            decoration: BoxDecoration(
+                                              color: motherColor,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              'الأم: ${meta.motherName}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 9.2,
+                                                fontWeight: FontWeight.w800,
+                                                color: motherColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ] else if (member.spouses.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          hasIntraFamilySpouse
+                                              ? Icons.link_rounded
+                                              : Icons.favorite_rounded,
+                                          size: 10,
+                                          color: Colors.pink.shade400,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Expanded(
+                                          child: Text(
+                                            member.spouses.length == 1
+                                                ? member.spouses.first.name
+                                                : '${member.spouses.length} زوجات: ${member.spouses.first.name}...',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 9.2,
+                                              color: Colors.pink.shade400,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ],
@@ -204,15 +270,15 @@ class MemberNodeCard extends StatelessWidget {
                               onTap: onQuickAddChild,
                               borderRadius: BorderRadius.circular(10),
                               child: Container(
-                                width: 26,
-                                height: 26,
+                                width: 25,
+                                height: 25,
                                 decoration: BoxDecoration(
                                   color: accentColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Icon(
                                   Icons.add_rounded,
-                                  size: 16,
+                                  size: 15.5,
                                   color: accentColor,
                                 ),
                               ),
