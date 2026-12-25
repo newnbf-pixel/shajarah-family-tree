@@ -32,14 +32,14 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
 
   Size _viewportSize = Size.zero;
   TreeLayoutResult? _lastLayout;
-  bool _hasInitialFit = false;
+  String? _lastFramedFamilyId;
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 380),
     )..addListener(() {
         if (_matrixAnimation != null) {
           _transformController.value = _matrixAnimation!.value;
@@ -83,11 +83,43 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
     _animController.forward(from: 0);
   }
 
-  void _fitToScreen({bool animate = true}) {
+  /// Smart initial framing: keeps cards crisp & readable (0.85x-1.0x) centered on the Root
+  /// instead of shrinking large trees into tiny unreadable dots!
+  void _frameRootComfortably({bool animate = false}) {
     final layout = _lastLayout;
     if (layout == null || _viewportSize.isEmpty || layout.nodes.isEmpty) return;
 
-    // Compute tight bounds of actual nodes.
+    final rootPos = layout.nodes[widget.controller.document.rootId] ??
+        layout.nodes.values.first;
+
+    // If tree is small (<= 6 nodes), fit comfortably up to 1.0x; otherwise focus root cleanly at 0.92x.
+    if (layout.nodes.length <= 6) {
+      _fitToScreen(animate: animate, maxScale: 1.0);
+      return;
+    }
+
+    const scale = 0.92;
+    final tx = _viewportSize.width / 2 - rootPos.center.dx * scale;
+    final ty = (layout.isHorizontal ? _viewportSize.height / 2 : 110.0) -
+        rootPos.center.dy * scale;
+
+    final matrix = Matrix4.identity()
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 3, ty)
+      ..setEntry(0, 0, scale)
+      ..setEntry(1, 1, scale);
+
+    if (animate) {
+      _animateToMatrix(matrix);
+    } else {
+      _transformController.value = matrix;
+    }
+  }
+
+  void _fitToScreen({bool animate = true, double maxScale = 1.05}) {
+    final layout = _lastLayout;
+    if (layout == null || _viewportSize.isEmpty || layout.nodes.isEmpty) return;
+
     var minX = double.infinity;
     var minY = double.infinity;
     var maxX = double.negativeInfinity;
@@ -99,12 +131,12 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
       maxY = math.max(maxY, n.rect.bottom);
     }
 
-    const pad = 48.0;
+    const pad = 44.0;
     final contentW = (maxX - minX) + pad * 2;
     final contentH = (maxY - minY) + pad * 2;
     final scaleX = _viewportSize.width / contentW;
     final scaleY = _viewportSize.height / contentH;
-    final scale = math.min(scaleX, scaleY).clamp(0.22, 1.05);
+    final scale = math.min(scaleX, scaleY).clamp(0.24, maxScale);
 
     final contentCenterX = (minX + maxX) / 2;
     final contentCenterY = (minY + maxY) / 2;
@@ -133,7 +165,7 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
       final pos = layout.nodes[memberId];
       if (pos == null) return;
 
-      const targetScale = 0.95;
+      const targetScale = 0.96;
       final tx = _viewportSize.width / 2 - pos.center.dx * targetScale;
       final ty = _viewportSize.height / 2 - pos.center.dy * targetScale;
 
@@ -150,7 +182,7 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
     if (_viewportSize.isEmpty) return;
     final current = _transformController.value;
     final currentScale = current.getMaxScaleOnAxis();
-    final nextScale = (currentScale * factor).clamp(0.18, 2.2);
+    final nextScale = (currentScale * factor).clamp(0.2, 2.2);
     final actualFactor = nextScale / currentScale;
 
     final focalX = _viewportSize.width / 2;
@@ -189,35 +221,33 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
-        if (_viewportSize != size) {
+        final needsInitialFrame = _viewportSize != size ||
+            _lastFramedFamilyId != ctrl.document.id;
+        if (needsInitialFrame && size.width > 0 && size.height > 0) {
           _viewportSize = size;
-          if (!_hasInitialFit && size.width > 0 && size.height > 0) {
-            _hasInitialFit = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _fitToScreen(animate: false);
-            });
-          }
+          _lastFramedFamilyId = ctrl.document.id;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _frameRootComfortably(animate: false);
+          });
         }
 
         return Stack(
           children: [
-            // Interactive Infinite Tree Canvas
             InteractiveViewer(
               transformationController: _transformController,
               constrained: false,
               boundaryMargin: const EdgeInsets.all(600),
-              minScale: 0.16,
-              maxScale: 2.4,
+              minScale: 0.18,
+              maxScale: 2.2,
               child: SizedBox(
                 width: layout.canvasSize.width,
                 height: layout.canvasSize.height,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    // Grid, Generation Bands & Bezier Branch Connectors
                     Positioned.fill(
                       child: CustomPaint(
-                        painter: _TreeCanvasPainter(
+                        painter: _CleanTreePainter(
                           layout: layout,
                           isDark: isDark,
                           showGenerationBands:
@@ -226,8 +256,6 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
                         ),
                       ),
                     ),
-
-                    // Positioned Member Cards
                     for (final entry in layout.nodes.entries)
                       _buildPositionedCard(
                         entry.value,
@@ -245,62 +273,73 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
             // Active Kinship Path Banner
             if (ctrl.activeKinship != null)
               Positioned(
-                top: 10,
-                left: 12,
-                right: 12,
+                top: 12,
+                left: 14,
+                right: 14,
                 child: _ActiveBannerCard(
                   icon: Icons.hub_rounded,
-                  accentColor: const Color(0xFFD49A2A),
+                  accentColor: const Color(0xFFC28E2C),
                   title: 'صلة القرابة: ${ctrl.activeKinship!.relationshipTitle}',
                   subtitle: ctrl.activeKinship!.detailedExplanation,
                   onClose: ctrl.clearKinshipComparison,
                 ),
               ),
 
-            // Floating Canvas Zoom & Layout Controls (bottom-left in RTL)
+            // Compact, sleek floating zoom pill bar (bottom-left)
             Positioned(
               left: 14,
               bottom: 18,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CanvasActionButton(
-                    icon: Icons.add_rounded,
-                    tooltip: 'تكبير',
-                    onTap: () => _zoomBy(1.25),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF161B22) : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: (isDark ? Colors.white : Colors.black)
+                        .withValues(alpha: 0.08),
                   ),
-                  const SizedBox(height: 8),
-                  _CanvasActionButton(
-                    icon: Icons.remove_rounded,
-                    tooltip: 'تصغير',
-                    onTap: () => _zoomBy(0.8),
-                  ),
-                  const SizedBox(height: 8),
-                  _CanvasActionButton(
-                    icon: Icons.fit_screen_rounded,
-                    tooltip: 'ملاءمة الشاشة',
-                    onTap: () => _fitToScreen(animate: true),
-                  ),
-                  const SizedBox(height: 8),
-                  _CanvasActionButton(
-                    icon: ctrl.collapsedNodeIds.isEmpty
-                        ? Icons.compress_rounded
-                        : Icons.expand_rounded,
-                    tooltip: ctrl.collapsedNodeIds.isEmpty
-                        ? 'طيّ الفروع للجيل الثاني'
-                        : 'توسيع كل الفروع',
-                    onTap: () {
-                      if (ctrl.collapsedNodeIds.isEmpty) {
-                        ctrl.collapseToGeneration(2);
-                      } else {
-                        ctrl.expandAll();
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) _fitToScreen(animate: true);
-                        });
-                      }
-                    },
-                  ),
-                ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _MiniToolBtn(
+                      icon: Icons.add_rounded,
+                      tooltip: 'تكبير',
+                      onTap: () => _zoomBy(1.25),
+                    ),
+                    _MiniToolBtn(
+                      icon: Icons.remove_rounded,
+                      tooltip: 'تصغير',
+                      onTap: () => _zoomBy(0.8),
+                    ),
+                    _MiniToolBtn(
+                      icon: Icons.center_focus_weak_rounded,
+                      tooltip: 'ملاءمة الشجرة كاملة',
+                      onTap: () => _fitToScreen(animate: true),
+                    ),
+                    _MiniToolBtn(
+                      icon: ctrl.collapsedNodeIds.isEmpty
+                          ? Icons.unfold_less_rounded
+                          : Icons.unfold_more_rounded,
+                      tooltip: ctrl.collapsedNodeIds.isEmpty
+                          ? 'طيّ الفروع'
+                          : 'توسيع الكل',
+                      onTap: () {
+                        if (ctrl.collapsedNodeIds.isEmpty) {
+                          ctrl.collapseToGeneration(2);
+                        } else {
+                          ctrl.expandAll();
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -356,8 +395,9 @@ class _TreeCanvasViewState extends State<TreeCanvasView>
   }
 }
 
-class _TreeCanvasPainter extends CustomPainter {
-  const _TreeCanvasPainter({
+/// Clean architectural pedigree painter using crisp rounded-corner orthogonal elbows.
+class _CleanTreePainter extends CustomPainter {
+  const _CleanTreePainter({
     required this.layout,
     required this.isDark,
     required this.showGenerationBands,
@@ -371,62 +411,60 @@ class _TreeCanvasPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Subtle architectural dot grid
+    // Soft minimal dot grid
     final dotPaint = Paint()
-      ..color = (isDark ? Colors.white : const Color(0xFF132A2E))
-          .withValues(alpha: isDark ? 0.06 : 0.07)
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 1.6;
+      ..color = (isDark ? Colors.white : const Color(0xFF94A3B8))
+          .withValues(alpha: isDark ? 0.08 : 0.20)
+      ..strokeCap = StrokeCap.round;
 
-    const spacing = 36.0;
+    const spacing = 32.0;
     for (double x = spacing; x < size.width; x += spacing) {
       for (double y = spacing; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
+        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
       }
     }
 
-    // 2. Generation bands (especially prominent in "By Generation" mode)
     if (showGenerationBands) {
       for (final band in layout.generationBands) {
-        final isEven = band.generation.isEven;
         final bandPaint = Paint()
-          ..color = (isDark ? Colors.white : const Color(0xFF132A2E))
-              .withValues(alpha: isEven ? 0.035 : 0.015);
-
+          ..color = (isDark ? Colors.white : const Color(0xFF0F3D3E))
+              .withValues(alpha: band.generation.isEven ? 0.035 : 0.012);
         if (!layout.isHorizontal) {
-          final rect = Rect.fromLTWH(24, band.startCoord, size.width - 48, band.extent);
           canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(14)),
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(24, band.startCoord, size.width - 48, band.extent),
+              const Radius.circular(14),
+            ),
             bandPaint,
           );
-          _drawBandLabel(canvas, band.label, Offset(size.width - 40, band.startCoord + 8));
+          _drawBandLabel(
+            canvas,
+            band.label,
+            Offset(size.width - 36, band.startCoord + 8),
+          );
         } else {
-          final rect = Rect.fromLTWH(band.startCoord, 24, band.extent, size.height - 48);
           canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(14)),
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(band.startCoord, 24, band.extent, size.height - 48),
+              const Radius.circular(14),
+            ),
             bandPaint,
           );
-          _drawBandLabel(canvas, band.label, Offset(band.startCoord + band.extent - 10, 32));
+          _drawBandLabel(
+            canvas,
+            band.label,
+            Offset(band.startCoord + band.extent - 10, 32),
+          );
         }
       }
     }
 
-    // 3. Draw normal edges first, then highlighted edges on top for crisp layering
-    final normalEdges = <TreeEdge>[];
-    final highlightedEdges = <TreeEdge>[];
+    // Draw normal edges then highlighted edges
     for (final e in layout.edges) {
-      if (e.isHighlighted) {
-        highlightedEdges.add(e);
-      } else {
-        normalEdges.add(e);
-      }
+      if (!e.isHighlighted) _drawOrthogonalEdge(canvas, e, highlighted: false);
     }
-
-    for (final e in normalEdges) {
-      _drawEdge(canvas, e, highlighted: false);
-    }
-    for (final e in highlightedEdges) {
-      _drawEdge(canvas, e, highlighted: true);
+    for (final e in layout.edges) {
+      if (e.isHighlighted) _drawOrthogonalEdge(canvas, e, highlighted: true);
     }
   }
 
@@ -438,7 +476,7 @@ class _TreeCanvasPainter extends CustomPainter {
           fontFamily: 'Tajawal',
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: (isDark ? Colors.white : const Color(0xFF132A2E))
+          color: (isDark ? Colors.white : const Color(0xFF0F172A))
               .withValues(alpha: 0.45),
         ),
       ),
@@ -447,67 +485,100 @@ class _TreeCanvasPainter extends CustomPainter {
     tp.paint(canvas, Offset(topRight.dx - tp.width, topRight.dy));
   }
 
-  void _drawEdge(Canvas canvas, TreeEdge edge, {required bool highlighted}) {
+  void _drawOrthogonalEdge(
+    Canvas canvas,
+    TreeEdge edge, {
+    required bool highlighted,
+  }) {
     final isDimmed = focusedBranchIds.isNotEmpty &&
         !(focusedBranchIds.contains(edge.fromId) &&
             focusedBranchIds.contains(edge.toId));
 
     final path = Path()..moveTo(edge.start.dx, edge.start.dy);
+
     if (!layout.isHorizontal) {
       final midY = (edge.start.dy + edge.end.dy) / 2;
-      path.cubicTo(
-        edge.start.dx,
-        midY,
-        edge.end.dx,
-        midY,
-        edge.end.dx,
-        edge.end.dy,
-      );
+      final dx = edge.end.dx - edge.start.dx;
+      final radius = math.min(12.0, math.min(dx.abs() / 2, (midY - edge.start.dy).abs()));
+
+      if (dx.abs() < 1.5) {
+        path.lineTo(edge.end.dx, edge.end.dy);
+      } else {
+        final dir = dx > 0 ? 1.0 : -1.0;
+        path
+          ..lineTo(edge.start.dx, midY - radius)
+          ..quadraticBezierTo(
+            edge.start.dx,
+            midY,
+            edge.start.dx + dir * radius,
+            midY,
+          )
+          ..lineTo(edge.end.dx - dir * radius, midY)
+          ..quadraticBezierTo(
+            edge.end.dx,
+            midY,
+            edge.end.dx,
+            midY + radius,
+          )
+          ..lineTo(edge.end.dx, edge.end.dy);
+      }
     } else {
       final midX = (edge.start.dx + edge.end.dx) / 2;
-      path.cubicTo(
-        midX,
-        edge.start.dy,
-        midX,
-        edge.end.dy,
-        edge.end.dx,
-        edge.end.dy,
+      final dy = edge.end.dy - edge.start.dy;
+      final radius = math.min(12.0, math.min(dy.abs() / 2, (edge.start.dx - midX).abs()));
+
+      if (dy.abs() < 1.5) {
+        path.lineTo(edge.end.dx, edge.end.dy);
+      } else {
+        final dirY = dy > 0 ? 1.0 : -1.0;
+        path
+          ..lineTo(midX + radius, edge.start.dy)
+          ..quadraticBezierTo(
+            midX,
+            edge.start.dy,
+            midX,
+            edge.start.dy + dirY * radius,
+          )
+          ..lineTo(midX, edge.end.dy - dirY * radius)
+          ..quadraticBezierTo(
+            midX,
+            edge.end.dy,
+            midX - radius,
+            edge.end.dy,
+          )
+          ..lineTo(edge.end.dx, edge.end.dy);
+      }
+    }
+
+    final baseStroke = (2.6 - (edge.generation - 2) * 0.25).clamp(1.6, 2.6);
+
+    if (highlighted) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFC28E2C).withValues(alpha: 0.28)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = baseStroke + 4.5
+          ..strokeCap = StrokeCap.round,
       );
     }
 
-    // Logical tapering: trunk branches are thicker, deeper twigs are refined.
-    final baseStroke = (3.4 - (edge.generation - 2) * 0.35).clamp(1.6, 3.4);
-
-    if (highlighted) {
-      final glowPaint = Paint()
-        ..color = const Color(0xFFD49A2A).withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = baseStroke + 5.0
-        ..strokeCap = StrokeCap.round;
-      canvas.drawPath(path, glowPaint);
-    }
-
-    final strokePaint = Paint()
+    final paint = Paint()
       ..color = highlighted
-          ? const Color(0xFFD49A2A)
+          ? const Color(0xFFC28E2C)
           : edge.color.withValues(
-              alpha: isDimmed ? 0.14 : (isDark ? 0.85 : 0.78),
+              alpha: isDimmed ? 0.14 : (isDark ? 0.80 : 0.72),
             )
       ..style = PaintingStyle.stroke
-      ..strokeWidth = highlighted ? baseStroke + 1.2 : baseStroke
+      ..strokeWidth = highlighted ? baseStroke + 1.0 : baseStroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawPath(path, strokePaint);
-
-    // Small connection terminal dot at child entry
-    final dotPaint = Paint()
-      ..color = strokePaint.color
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(edge.end, highlighted ? 4.0 : 3.0, dotPaint);
+    canvas.drawPath(path, paint);
+    canvas.drawCircle(edge.end, 2.8, Paint()..color = paint.color);
   }
 
   @override
-  bool shouldRepaint(covariant _TreeCanvasPainter oldDelegate) {
+  bool shouldRepaint(covariant _CleanTreePainter oldDelegate) {
     return oldDelegate.layout != layout ||
         oldDelegate.isDark != isDark ||
         oldDelegate.showGenerationBands != showGenerationBands ||
@@ -515,8 +586,8 @@ class _TreeCanvasPainter extends CustomPainter {
   }
 }
 
-class _CanvasActionButton extends StatelessWidget {
-  const _CanvasActionButton({
+class _MiniToolBtn extends StatelessWidget {
+  const _MiniToolBtn({
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -528,31 +599,15 @@ class _CanvasActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: isDark ? const Color(0xFF1D2E34) : Colors.white,
-        elevation: 3,
-        shadowColor: Colors.black26,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(
-              icon,
-              size: 21,
-              color: isDark ? Colors.white : const Color(0xFF132A2E),
-            ),
-          ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 40,
+          height: 38,
+          child: Icon(icon, size: 19),
         ),
       ),
     );
@@ -578,26 +633,19 @@ class _ActiveBannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      elevation: 4,
+      elevation: 3,
       borderRadius: BorderRadius.circular(14),
-      color: isDark ? const Color(0xFF1D2E34) : Colors.white,
+      color: isDark ? const Color(0xFF161B22) : Colors.white,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: accentColor, width: 1.4),
+          border: Border.all(color: accentColor, width: 1.3),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: accentColor, size: 20),
-            ),
+            Icon(icon, color: accentColor, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

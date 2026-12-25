@@ -270,42 +270,64 @@ const Object _sentinel = Object();
 
 class FamilyTreeDocument {
   const FamilyTreeDocument({
+    this.id = 'fam_default',
     required this.familyName,
     required this.rootId,
     required this.members,
     this.subtitle,
+    this.linkedSourceNames = const [],
   });
 
+  final String id;
   final String familyName;
   final String? subtitle;
   final String rootId;
   final List<FamilyMember> members;
+  final List<String> linkedSourceNames;
+
+  FamilyMember? get rootMember {
+    if (members.isEmpty) return null;
+    for (final m in members) {
+      if (m.id == rootId) return m;
+    }
+    return members.first;
+  }
 
   FamilyTreeDocument copyWith({
+    String? id,
     String? familyName,
     Object? subtitle = _sentinel,
     String? rootId,
     List<FamilyMember>? members,
+    List<String>? linkedSourceNames,
   }) {
     return FamilyTreeDocument(
+      id: id ?? this.id,
       familyName: familyName ?? this.familyName,
       subtitle: subtitle == _sentinel ? this.subtitle : subtitle as String?,
       rootId: rootId ?? this.rootId,
       members: members ?? this.members,
+      linkedSourceNames: linkedSourceNames ?? this.linkedSourceNames,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': 1,
+        'schemaVersion': 2,
+        'id': id,
         'familyName': familyName,
         if (subtitle != null && subtitle!.isNotEmpty) 'subtitle': subtitle,
         'rootId': rootId,
         'members': members.map((m) => m.toJson()).toList(),
+        if (linkedSourceNames.isNotEmpty)
+          'linkedSourceNames': linkedSourceNames,
       };
 
   factory FamilyTreeDocument.fromJson(Map<String, dynamic> json) {
     final rawMembers = json['members'] as List<dynamic>? ?? const [];
+    final rawLinked = json['linkedSourceNames'] as List<dynamic>? ?? const [];
     return FamilyTreeDocument(
+      id: json['id']?.toString() ??
+          'fam_${DateTime.now().microsecondsSinceEpoch}',
       familyName: json['familyName']?.toString() ?? 'شجرة العائلة',
       subtitle: json['subtitle']?.toString(),
       rootId: json['rootId']?.toString() ?? '',
@@ -313,6 +335,7 @@ class FamilyTreeDocument {
           .whereType<Map<String, dynamic>>()
           .map(FamilyMember.fromJson)
           .toList(),
+      linkedSourceNames: rawLinked.map((e) => e.toString()).toList(),
     );
   }
 }

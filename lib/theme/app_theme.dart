@@ -1,40 +1,39 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Heritage-inspired, high-contrast color palette for distinguishing family branches.
+/// Refined, modern, high-contrast color palette for distinguishing family branches.
 class BranchPalette {
   BranchPalette._();
 
-  /// Royal gold used for the founding root ancestor.
-  static const Color rootGold = Color(0xFFC08A28);
+  /// Warm heritage gold used for the founding root ancestor.
+  static const Color rootGold = Color(0xFFC28E2C);
 
-  /// Curated perceptually distinct branch colors (look great on both parchment light & dark canvases).
+  /// Modern, perceptually balanced branch colors.
   static const List<Color> defaults = [
-    Color(0xFF0F766E), // Emerald Teal
-    Color(0xFF1D4ED8), // Sapphire Blue
-    Color(0xFF9333EA), // Royal Amethyst
-    Color(0xFFB91C1C), // Crimson Terracotta
-    Color(0xFFD97706), // Warm Amber Bronze
-    Color(0xFF4D7C0F), // Olive Heritage Green
-    Color(0xFFBE185D), // Deep Rose Burgundy
-    Color(0xFF0369A1), // Ocean Cerulean
-    Color(0xFF4338CA), // Deep Indigo
-    Color(0xFF047857), // Forest Jade
+    Color(0xFF0D9488), // Modern Teal
+    Color(0xFF2563EB), // Royal Cobalt
+    Color(0xFF7C3AED), // Soft Violet
+    Color(0xFFDC2626), // Ruby Red
+    Color(0xFFD97706), // Warm Amber
+    Color(0xFF059669), // Emerald Green
+    Color(0xFFDB2777), // Rose Pink
+    Color(0xFF0284C7), // Sky Blue
+    Color(0xFF4F46E5), // Indigo
+    Color(0xFF65A30D), // Fresh Olive
   ];
 
-  /// Distinct generation colors when viewing in "By Generation" mode.
   static const List<Color> generationColors = [
-    Color(0xFFC08A28), // Gen 1 - Gold
-    Color(0xFF0F766E), // Gen 2 - Emerald
-    Color(0xFF1D4ED8), // Gen 3 - Sapphire
-    Color(0xFF7E22CE), // Gen 4 - Amethyst
-    Color(0xFFB45309), // Gen 5 - Bronze
-    Color(0xFFBE185D), // Gen 6 - Rose
-    Color(0xFF0369A1), // Gen 7 - Ocean
-    Color(0xFF4D7C0F), // Gen 8 - Olive
+    Color(0xFFC28E2C),
+    Color(0xFF0D9488),
+    Color(0xFF2563EB),
+    Color(0xFF7C3AED),
+    Color(0xFFD97706),
+    Color(0xFFDB2777),
+    Color(0xFF0284C7),
+    Color(0xFF059669),
   ];
 
-  static const Color maleColor = Color(0xFF0F766E);
-  static const Color femaleColor = Color(0xFF9D174D);
+  static const Color maleColor = Color(0xFF0D9488);
+  static const Color femaleColor = Color(0xFFDB2777);
 
   static Color forBranchIndex(int index) {
     if (index < 0) return rootGold;
@@ -46,34 +45,37 @@ class BranchPalette {
     return generationColors[(generation - 1) % generationColors.length];
   }
 
-  /// Applies a subtle, logical tonal shift for deeper sub-generations within the same branch
-  /// so siblings share branch DNA while deeper levels remain visually layered.
   static Color tonalForDepth(Color base, int depthWithinBranch, bool isDark) {
     if (depthWithinBranch <= 0) return base;
     final hsl = HSLColor.fromColor(base);
-    final shift = (depthWithinBranch.clamp(0, 4)) * (isDark ? 0.04 : 0.035);
+    final shift = (depthWithinBranch.clamp(0, 4)) * (isDark ? 0.04 : 0.03);
     final newLightness = isDark
-        ? (hsl.lightness + shift).clamp(0.32, 0.72)
-        : (hsl.lightness + shift * 0.75).clamp(0.24, 0.56);
-    final newSaturation = (hsl.saturation - depthWithinBranch * 0.03).clamp(0.45, 0.90);
-    return hsl.withLightness(newLightness).withSaturation(newSaturation).toColor();
+        ? (hsl.lightness + shift).clamp(0.35, 0.72)
+        : (hsl.lightness + shift * 0.7).clamp(0.28, 0.56);
+    final newSaturation =
+        (hsl.saturation - depthWithinBranch * 0.03).clamp(0.45, 0.90);
+    return hsl
+        .withLightness(newLightness)
+        .withSaturation(newSaturation)
+        .toColor();
   }
 }
 
 class AppTheme {
   AppTheme._();
 
-  static const Color primaryDark = Color(0xFF132A2E);
-  static const Color accentGold = Color(0xFFC6933A);
-  static const Color parchmentBg = Color(0xFFF7F4EC);
-  static const Color darkCanvasBg = Color(0xFF0E1619);
+  static const Color primaryBrand = Color(0xFF0F3D3E);
+  static const Color accentTeal = Color(0xFF0D9488);
+  static const Color accentGold = Color(0xFFC28E2C);
+  static const Color lightBg = Color(0xFFF5F7FA);
+  static const Color darkBg = Color(0xFF0D1117);
 
   static ThemeData light() {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF0F766E),
-      primary: primaryDark,
+      seedColor: accentTeal,
+      primary: primaryBrand,
       secondary: accentGold,
-      surface: const Color(0xFFFFFFFF),
+      surface: Colors.white,
       brightness: Brightness.light,
     );
 
@@ -81,43 +83,65 @@ class AppTheme {
       useMaterial3: true,
       fontFamily: 'Tajawal',
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: parchmentBg,
+      scaffoldBackgroundColor: lightBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: primaryDark,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: Color(0xFF0F172A),
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0.5,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: 'Tajawal',
           fontSize: 19,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF0F172A),
         ),
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFE5EAF0), width: 1),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: accentTeal.withValues(alpha: 0.14),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontFamily: 'Tajawal',
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: selected ? primaryBrand : const Color(0xFF64748B),
+          );
+        }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF3EFE6),
+        fillColor: const Color(0xFFF1F5F9),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.6),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: accentTeal, width: 1.6),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primaryDark,
+          backgroundColor: primaryBrand,
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(
             fontFamily: 'Tajawal',
             fontWeight: FontWeight.w700,
@@ -133,7 +157,7 @@ class AppTheme {
       seedColor: const Color(0xFF14B8A6),
       primary: const Color(0xFF2DD4BF),
       secondary: accentGold,
-      surface: const Color(0xFF162226),
+      surface: const Color(0xFF161B22),
       brightness: Brightness.dark,
     );
 
@@ -141,43 +165,55 @@ class AppTheme {
       useMaterial3: true,
       fontFamily: 'Tajawal',
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: darkCanvasBg,
+      scaffoldBackgroundColor: darkBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF121E22),
+        backgroundColor: Color(0xFF161B22),
         foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: 'Tajawal',
           fontSize: 19,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           color: Colors.white,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF18262B),
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        color: const Color(0xFF161B22),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF262D36), width: 1),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF161B22),
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1E2F35),
+        fillColor: const Color(0xFF21262D),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF2DD4BF), width: 1.6),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF0F766E),
+          backgroundColor: accentTeal,
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
           textStyle: const TextStyle(
             fontFamily: 'Tajawal',
             fontWeight: FontWeight.w700,

@@ -5,15 +5,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/branch_intelligence.dart';
+import '../engine/family_linker_engine.dart';
 import '../models/family_models.dart';
-import 'sample_family_data.dart';
 
 class FamilyTreeController extends ChangeNotifier {
-  static const String _storageKey = 'shajarah_tree_document_v1';
-  static const String _darkModeKey = 'shajarah_dark_mode_v1';
+  static const String _workspaceStorageKey = 'shajarah_workspace_v2';
+  static const String _darkModeKey = 'shajarah_dark_mode_v2';
 
-  FamilyTreeDocument _document = buildSampleFamilyTree();
-  late BranchIntelligence _intel = BranchIntelligence(document: _document);
+  static const FamilyTreeDocument _emptyDoc = FamilyTreeDocument(
+    id: '_empty',
+    familyName: 'شجرة النسب',
+    rootId: '',
+    members: [],
+  );
+
+  final List<FamilyTreeDocument> _families = [];
+  String? _activeFamilyId;
+  BranchIntelligence _intel = BranchIntelligence(document: _emptyDoc);
+  List<RootMatchGroup> _rootMatchGroups = const [];
+  List<MemberRootLinkSuggestion> _crossFamilyMatches = const [];
 
   BranchColorMode _colorMode = BranchColorMode.byBranch;
   TreeViewMode _viewMode = TreeViewMode.verticalTree;
@@ -25,12 +35,31 @@ class FamilyTreeController extends ChangeNotifier {
   String? _focusedBranchAnchorId;
   KinshipResult? _activeKinship;
 
-  /// One-shot callback hook used by the canvas to smoothly center/zoom on a node.
+  /// One-shot callback hooks for the canvas camera.
   void Function(String memberId)? onRequestFocusNode;
   void Function()? onRequestFitAll;
 
-  FamilyTreeDocument get document => _document;
+  List<FamilyTreeDocument> get families => List.unmodifiable(_families);
+  bool get hasFamilies => _families.isNotEmpty;
+  bool get hasActiveFamily =>
+      _activeFamilyId != null &&
+      _families.any((f) => f.id == _activeFamilyId);
+
+  FamilyTreeDocument get document {
+    if (_activeFamilyId != null) {
+      for (final f in _families) {
+        if (f.id == _activeFamilyId) return f;
+      }
+    }
+    return _families.isNotEmpty ? _families.first : _emptyDoc;
+  }
+
   BranchIntelligence get intel => _intel;
+  List<RootMatchGroup> get rootMatchGroups => _rootMatchGroups;
+  List<MemberRootLinkSuggestion> get crossFamilyMatches => _crossFamilyMatches;
+  bool get hasSmartLinkSuggestions =>
+      _rootMatchGroups.isNotEmpty || _crossFamilyMatches.isNotEmpty;
+
   BranchColorMode get colorMode => _colorMode;
   TreeViewMode get viewMode => _viewMode;
   bool get isDarkMode => _isDarkMode;
@@ -41,18 +70,24 @@ class FamilyTreeController extends ChangeNotifier {
   String? get focusedBranchAnchorId => _focusedBranchAnchorId;
   KinshipResult? get activeKinship => _activeKinship;
 
-  /// IDs that should be visually highlighted (either active kinship path or selected member's lineage).
+  FamilyTreeDocument? familyById(String id) {
+    for (final f in _families) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
   Set<String> get highlightedPathIds {
     if (_activeKinship != null) {
       return _activeKinship!.pathMemberIds.toSet();
     }
     if (_selectedMemberId != null) {
-      return _intel.metaById[_selectedMemberId!]?.ancestorIds.toSet() ?? const {};
+      return _intel.metaById[_selectedMemberId!]?.ancestorIds.toSet() ??
+          const {};
     }
     return const {};
   }
 
-  /// IDs that belong to the currently focused branch (or empty if no branch filter is active).
   Set<String> get focusedBranchMemberIds {
     if (_focusedBranchAnchorId == null) return const {};
     final subtree = _intel.getSubtreeMemberIds(_focusedBranchAnchorId!);
@@ -63,30 +98,54 @@ class FamilyTreeController extends ChangeNotifier {
     return subtree;
   }
 
+  /// Initializes the workspace. Starts completely empty on first launch (NO pre-populated fake data).
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _isDarkMode = prefs.getBool(_darkModeKey) ?? false;
-      final savedJson = prefs.getString(_storageKey);
+      final savedJson = prefs.getString(_workspaceStorageKey);
       if (savedJson != null && savedJson.trim().isNotEmpty) {
         final decoded = jsonDecode(savedJson);
         if (decoded is Map<String, dynamic>) {
-          final loaded = FamilyTreeDocument.fromJson(decoded);
-          if (loaded.members.isNotEmpty) {
-            _document = loaded;
+          final rawList = decoded['families'] as List<dynamic>? ?? const [];
+          _families
+            ..clear()
+            ..addAll(
+              rawList
+                  .whereType<Map<String, dynamic>>()
+                  .map(FamilyTreeDocument.fromJson)
+                  .where((f) => f.members.isNotEmpty),
+            );
+          final savedActive = decoded['activeFamilyId']?.toString();
+          if (savedActive != null &&
+              _families.any((f) => f.id == savedActive)) {
+            _activeFamilyId = savedActive;
+          } else if (_families.isNotEmpty) {
+            _activeFamilyId = _families.first.id;
           }
         }
       }
     } catch (_) {
-      // Fallback safely to sample data if storage is unreadable.
+      // Safe clean start on any storage error.
     }
-    _rebuildIntel();
+    _rebuildAll();
     _isInitialized = true;
     notifyListeners();
   }
 
-  void _rebuildIntel() {
-    _intel = BranchIntelligence(document: _document);
+  void _rebuildAll() {
+    if (_activeFamilyId == null && _families.isNotEmpty) {
+      _activeFamilyId = _families.first.id;
+    } else if (_activeFamilyId != null &&
+        !_families.any((f) => f.id == _activeFamilyId)) {
+      _activeFamilyId = _families.isNotEmpty ? _families.first.id : null;
+    }
+
+    _intel = BranchIntelligence(document: document);
+    _rootMatchGroups = FamilyLinkerEngine.findMatchingRootGroups(_families);
+    _crossFamilyMatches =
+        FamilyLinkerEngine.findCrossFamilyAncestorMatches(_families);
+
     if (_selectedMemberId != null &&
         !_intel.memberById.containsKey(_selectedMemberId)) {
       _selectedMemberId = null;
@@ -108,20 +167,179 @@ class FamilyTreeController extends ChangeNotifier {
     }
   }
 
-  Future<void> _persist() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, jsonEncode(_document.toJson()));
-      await prefs.setBool(_darkModeKey, _isDarkMode);
-    } catch (_) {
-      // Ignore persistence errors in tests or restricted environments.
+  void _replaceActiveDocument(FamilyTreeDocument updated) {
+    final idx = _families.indexWhere((f) => f.id == updated.id);
+    if (idx >= 0) {
+      _families[idx] = updated;
+    } else {
+      _families.add(updated);
+      _activeFamilyId = updated.id;
     }
   }
 
+  Future<void> _persist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = {
+        'version': 2,
+        'activeFamilyId': _activeFamilyId,
+        'families': _families.map((f) => f.toJson()).toList(),
+      };
+      await prefs.setString(_workspaceStorageKey, jsonEncode(payload));
+      await prefs.setBool(_darkModeKey, _isDarkMode);
+    } catch (_) {
+      // Ignore persistence errors in test environments.
+    }
+  }
+
+  int _idSeq = 0;
   String _generateId(String prefix) {
+    _idSeq++;
     final ts = DateTime.now().microsecondsSinceEpoch;
     final rand = math.Random().nextInt(9999);
-    return '${prefix}_${ts}_$rand';
+    return '${prefix}_${ts}_${_idSeq}_$rand';
+  }
+
+  // ---- Multi-Family Management ----
+
+  /// Creates a brand-new family starting from its root ancestor (and optional initial children).
+  FamilyTreeDocument createFamily({
+    required String familyName,
+    required String rootName,
+    String? rootTitle,
+    Gender rootGender = Gender.male,
+    int? rootBirthYear,
+    bool rootIsDeceased = false,
+    String? city,
+    String? spouseName,
+    List<String> initialChildrenNames = const [],
+  }) {
+    final famId = _generateId('fam');
+    final rootId = _generateId('m');
+    final cleanFamilyName = familyName.trim().isEmpty
+        ? 'عائلة ${rootName.trim()}'
+        : familyName.trim();
+
+    final rootMember = FamilyMember(
+      id: rootId,
+      name: rootName.trim(),
+      title: _cleanOptional(rootTitle),
+      gender: rootGender,
+      birthYear: rootBirthYear,
+      isDeceased: rootIsDeceased,
+      city: _cleanOptional(city),
+      spouses: spouseName != null && spouseName.trim().isNotEmpty
+          ? [SpouseInfo(id: _generateId('sp'), name: spouseName.trim())]
+          : const [],
+    );
+
+    final members = <FamilyMember>[rootMember];
+    for (var i = 0; i < initialChildrenNames.length; i++) {
+      final childName = initialChildrenNames[i].trim();
+      if (childName.isEmpty) continue;
+      members.add(
+        FamilyMember(
+          id: _generateId('m'),
+          name: childName,
+          gender: Gender.male,
+          parentId: rootId,
+          isBranchAnchor: true,
+          sortOrder: i,
+        ),
+      );
+    }
+
+    final doc = FamilyTreeDocument(
+      id: famId,
+      familyName: cleanFamilyName,
+      rootId: rootId,
+      members: members,
+    );
+
+    _families.insert(0, doc);
+    _activeFamilyId = famId;
+    _collapsedNodeIds.clear();
+    _selectedMemberId = rootId;
+    _focusedBranchAnchorId = null;
+    _activeKinship = null;
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+    return doc;
+  }
+
+  void selectFamily(String familyId) {
+    if (_activeFamilyId == familyId) return;
+    if (!_families.any((f) => f.id == familyId)) return;
+    _activeFamilyId = familyId;
+    _collapsedNodeIds.clear();
+    _selectedMemberId = null;
+    _focusedBranchAnchorId = null;
+    _activeKinship = null;
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+  }
+
+  void deleteFamily(String familyId) {
+    _families.removeWhere((f) => f.id == familyId);
+    if (_activeFamilyId == familyId) {
+      _activeFamilyId = _families.isNotEmpty ? _families.first.id : null;
+      _collapsedNodeIds.clear();
+      _selectedMemberId = null;
+      _focusedBranchAnchorId = null;
+      _activeKinship = null;
+    }
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+  }
+
+  /// Links or merges 2+ families into one unified tree (when roots match or under a common ancestor).
+  FamilyTreeDocument? linkOrMergeFamilies({
+    required List<String> familyIds,
+    required FamilyMergeStrategy strategy,
+    required String unifiedFamilyName,
+    String? newSharedRootName,
+    Gender newSharedRootGender = Gender.male,
+    String? newSharedRootTitle,
+    String? targetMemberIdInFirstFamily,
+    bool keepOriginalFamilies = false,
+  }) {
+    final selected = <FamilyTreeDocument>[];
+    for (final id in familyIds) {
+      final f = familyById(id);
+      if (f != null) selected.add(f);
+    }
+    if (selected.length < 2) return null;
+
+    final merged = FamilyLinkerEngine.mergeFamilies(
+      families: selected,
+      strategy: strategy,
+      newFamilyName: unifiedFamilyName,
+      newFamilyId: _generateId('fam'),
+      newSharedRootName: newSharedRootName,
+      newSharedRootGender: newSharedRootGender,
+      newSharedRootTitle: newSharedRootTitle,
+      targetMemberIdInFirstFamily: targetMemberIdInFirstFamily,
+      idCounter: () => ++_idSeq,
+    );
+
+    if (!keepOriginalFamilies) {
+      final removeSet = familyIds.toSet();
+      _families.removeWhere((f) => removeSet.contains(f.id));
+    }
+
+    _families.insert(0, merged);
+    _activeFamilyId = merged.id;
+    _collapsedNodeIds.clear();
+    _selectedMemberId = merged.rootId;
+    _focusedBranchAnchorId = null;
+    _activeKinship = null;
+    _rebuildAll();
+    notifyListeners();
+    _persist();
+    return merged;
   }
 
   // ---- View & Display Controls ----
@@ -214,10 +432,9 @@ class FamilyTreeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Collapses every member at or deeper than [maxVisibleGeneration] who has children.
   void collapseToGeneration(int maxVisibleGeneration) {
     _collapsedNodeIds.clear();
-    for (final m in _document.members) {
+    for (final m in document.members) {
       final meta = _intel.metaById[m.id];
       if (meta != null &&
           meta.generation >= maxVisibleGeneration &&
@@ -229,7 +446,6 @@ class FamilyTreeController extends ChangeNotifier {
     onRequestFitAll?.call();
   }
 
-  /// Ensures all ancestors of [memberId] are expanded so it is visible on canvas.
   void expandPathToMember(String memberId, {bool notify = true}) {
     final meta = _intel.metaById[memberId];
     if (meta == null) return;
@@ -244,14 +460,16 @@ class FamilyTreeController extends ChangeNotifier {
     }
   }
 
-  // ---- CRUD Operations ----
+  // ---- Member CRUD Operations (on Active Family) ----
 
   void updateFamilyMeta({required String familyName, String? subtitle}) {
-    _document = _document.copyWith(
+    if (!hasActiveFamily) return;
+    final updated = document.copyWith(
       familyName: familyName.trim().isEmpty ? 'شجرة العائلة' : familyName.trim(),
       subtitle: subtitle?.trim(),
     );
-    _rebuildIntel();
+    _replaceActiveDocument(updated);
+    _rebuildAll();
     notifyListeners();
     _persist();
   }
@@ -272,7 +490,7 @@ class FamilyTreeController extends ChangeNotifier {
     int? customColorValue,
   }) {
     final existingKids = _intel.childrenByParentId[parentId] ?? const [];
-    final isPrimaryBranch = parentId == _document.rootId;
+    final isPrimaryBranch = parentId == document.rootId;
 
     final newMember = FamilyMember(
       id: _generateId('m'),
@@ -292,19 +510,18 @@ class FamilyTreeController extends ChangeNotifier {
       sortOrder: existingKids.length,
     );
 
-    _document = _document.copyWith(
-      members: [..._document.members, newMember],
+    _replaceActiveDocument(
+      document.copyWith(members: [...document.members, newMember]),
     );
     _collapsedNodeIds.remove(parentId);
     _selectedMemberId = newMember.id;
-    _rebuildIntel();
+    _rebuildAll();
     notifyListeners();
     _persist();
     onRequestFocusNode?.call(newMember.id);
     return newMember;
   }
 
-  /// Upward Expansion: Adds a new older ancestor ABOVE the current root!
   FamilyMember promoteNewRootAncestor({
     required String name,
     required Gender gender,
@@ -315,7 +532,7 @@ class FamilyTreeController extends ChangeNotifier {
     String? city,
     String? notes,
   }) {
-    final oldRootId = _document.rootId;
+    final oldRootId = document.rootId;
     final newRoot = FamilyMember(
       id: _generateId('m'),
       name: name.trim(),
@@ -330,7 +547,7 @@ class FamilyTreeController extends ChangeNotifier {
       sortOrder: 0,
     );
 
-    final updatedMembers = _document.members.map((m) {
+    final updatedMembers = document.members.map((m) {
       if (m.id == oldRootId) {
         return m.copyWith(
           parentId: newRoot.id,
@@ -338,16 +555,24 @@ class FamilyTreeController extends ChangeNotifier {
           branchTitle: m.branchTitle ?? 'فرع ${m.name}',
         );
       }
+      final hasExplicitCustom = m.isBranchAnchor &&
+          ((m.branchTitle != null && m.branchTitle!.isNotEmpty) ||
+              m.customColorValue != null);
+      if (m.isBranchAnchor && !hasExplicitCustom) {
+        return m.copyWith(isBranchAnchor: false);
+      }
       return m;
     }).toList();
 
-    _document = _document.copyWith(
-      rootId: newRoot.id,
-      members: [newRoot, ...updatedMembers],
+    _replaceActiveDocument(
+      document.copyWith(
+        rootId: newRoot.id,
+        members: [newRoot, ...updatedMembers],
+      ),
     );
     _selectedMemberId = newRoot.id;
     _focusedBranchAnchorId = null;
-    _rebuildIntel();
+    _rebuildAll();
     notifyListeners();
     _persist();
     onRequestFocusNode?.call(newRoot.id);
@@ -355,12 +580,13 @@ class FamilyTreeController extends ChangeNotifier {
   }
 
   void updateMember(FamilyMember updated) {
-    final next = _document.members.map((m) {
+    if (!hasActiveFamily) return;
+    final next = document.members.map((m) {
       if (m.id == updated.id) return updated;
       return m;
     }).toList();
-    _document = _document.copyWith(members: next);
-    _rebuildIntel();
+    _replaceActiveDocument(document.copyWith(members: next));
+    _rebuildAll();
     notifyListeners();
     _persist();
   }
@@ -407,76 +633,29 @@ class FamilyTreeController extends ChangeNotifier {
     );
   }
 
-  /// Deletes [memberId] and its entire subtree. Cannot delete the sole root ancestor.
   bool deleteMemberSubtree(String memberId) {
-    if (memberId == _document.rootId) return false;
+    if (!hasActiveFamily || memberId == document.rootId) return false;
     final toRemove = _intel.getSubtreeMemberIds(memberId);
     final remaining =
-        _document.members.where((m) => !toRemove.contains(m.id)).toList();
+        document.members.where((m) => !toRemove.contains(m.id)).toList();
     if (remaining.isEmpty) return false;
 
     _collapsedNodeIds.removeAll(toRemove);
-    _document = _document.copyWith(members: remaining);
-    _rebuildIntel();
+    _replaceActiveDocument(document.copyWith(members: remaining));
+    _rebuildAll();
     notifyListeners();
     _persist();
     return true;
   }
 
-  // ---- Tree Reset, Backup & Restore ----
-
-  void startFreshTree({
-    required String familyName,
-    required String rootName,
-    String? rootTitle,
-    Gender rootGender = Gender.male,
-    int? rootBirthYear,
-    bool rootIsDeceased = false,
-  }) {
-    final rootId = _generateId('m');
-    _document = FamilyTreeDocument(
-      familyName: familyName.trim().isEmpty ? 'شجرة العائلة' : familyName.trim(),
-      subtitle: 'شجرة عائلية خاصة',
-      rootId: rootId,
-      members: [
-        FamilyMember(
-          id: rootId,
-          name: rootName.trim().isEmpty ? 'الجد المؤسس' : rootName.trim(),
-          title: _cleanOptional(rootTitle),
-          gender: rootGender,
-          birthYear: rootBirthYear,
-          isDeceased: rootIsDeceased,
-        ),
-      ],
-    );
-    _collapsedNodeIds.clear();
-    _selectedMemberId = rootId;
-    _focusedBranchAnchorId = null;
-    _activeKinship = null;
-    _rebuildIntel();
-    notifyListeners();
-    _persist();
-    onRequestFitAll?.call();
-  }
-
-  void loadSampleTree() {
-    _document = buildSampleFamilyTree();
-    _collapsedNodeIds.clear();
-    _selectedMemberId = null;
-    _focusedBranchAnchorId = null;
-    _activeKinship = null;
-    _rebuildIntel();
-    notifyListeners();
-    _persist();
-    onRequestFitAll?.call();
-  }
+  // ---- Backup & Import ----
 
   String exportJsonPretty() {
     const encoder = JsonEncoder.withIndent('  ');
-    return encoder.convert(_document.toJson());
+    return encoder.convert(document.toJson());
   }
 
-  /// Imports a family tree JSON string. Returns null on success, or an Arabic error message.
+  /// Imports a family JSON backup and adds it as a family in the workspace (non-destructive).
   String? importJson(String rawJson) {
     try {
       final decoded = jsonDecode(rawJson);
@@ -488,22 +667,23 @@ class FamilyTreeController extends ChangeNotifier {
         return 'لا تحتوي البيانات على أي أفراد.';
       }
       final hasRoot = doc.members.any((m) => m.id == doc.rootId);
-      final fixedDoc = hasRoot
-          ? doc
-          : doc.copyWith(rootId: doc.members.first.id);
+      final fixedDoc = doc.copyWith(
+        id: _generateId('fam'),
+        rootId: hasRoot ? doc.rootId : doc.members.first.id,
+      );
 
-      _document = fixedDoc;
+      _families.insert(0, fixedDoc);
+      _activeFamilyId = fixedDoc.id;
       _collapsedNodeIds.clear();
       _selectedMemberId = null;
       _focusedBranchAnchorId = null;
       _activeKinship = null;
-      _rebuildIntel();
+      _rebuildAll();
       notifyListeners();
       _persist();
-      onRequestFitAll?.call();
       return null;
-    } catch (e) {
-      return 'تعذر قراءة ملف النسخة الاحتياطية: تأكد من نسخ النص كاملاً.';
+    } catch (_) {
+      return 'تعذر قراءة النسخة الاحتياطية: تأكد من لصق النص كاملاً.';
     }
   }
 

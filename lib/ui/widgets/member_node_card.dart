@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/family_models.dart';
 
+/// Clean, uncluttered, high-readability family member card designed for mobile screens.
 class MemberNodeCard extends StatelessWidget {
   const MemberNodeCard({
     super.key,
@@ -30,29 +31,38 @@ class MemberNodeCard extends StatelessWidget {
   final VoidCallback onQuickAddChild;
   final VoidCallback onToggleCollapse;
 
+  String get _initial {
+    final trimmed = member.name.trim();
+    if (trimmed.isEmpty) return '؟';
+    return trimmed.characters.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardSurface = isDark ? const Color(0xFF1A282D) : Colors.white;
-    final textColor = isDark ? const Color(0xFFF1F5F4) : const Color(0xFF162529);
+    final cardSurface = isDark ? const Color(0xFF161B22) : Colors.white;
+    final textColor = isDark ? const Color(0xFFF0F6FC) : const Color(0xFF0F172A);
     final mutedColor =
-        isDark ? const Color(0xFF9FB0B4) : const Color(0xFF5D6F74);
+        isDark ? const Color(0xFF8B949E) : const Color(0xFF64748B);
 
     final isRoot = meta.generation == 1;
-    final isAnchor = meta.generation == 2 || member.isBranchAnchor;
     final hasChildren = meta.directChildrenCount > 0;
 
     final borderColor = isSelected
         ? accentColor
         : isHighlighted
-            ? const Color(0xFFD49A2A)
-            : accentColor.withValues(alpha: isDark ? 0.55 : 0.35);
+            ? const Color(0xFFC28E2C)
+            : (isDark ? const Color(0xFF30363D) : const Color(0xFFE2E8F0));
 
-    final borderWidth = isSelected ? 2.4 : (isHighlighted ? 2.0 : 1.2);
+    final subtitleText = isRoot
+        ? 'الجد المؤسس • ${meta.lineageCode}'
+        : member.isDeceased
+            ? '${meta.lineageCode} • ${member.gender.deceasedHonorific}'
+            : '${meta.lineageCode} • ${meta.activeBranchName}';
 
     return AnimatedOpacity(
-      duration: const Duration(milliseconds: 220),
-      opacity: isDimmed ? 0.22 : 1.0,
+      duration: const Duration(milliseconds: 200),
+      opacity: isDimmed ? 0.20 : 1.0,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -60,23 +70,21 @@ class MemberNodeCard extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               child: Container(
                 decoration: BoxDecoration(
                   color: cardSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borderColor, width: borderWidth),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: borderColor,
+                    width: isSelected ? 2.2 : (isHighlighted ? 1.8 : 1.0),
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isSelected || isHighlighted
-                              ? accentColor
-                              : Colors.black)
-                          .withValues(
-                              alpha: isSelected
-                                  ? 0.28
-                                  : (isHighlighted ? 0.20 : 0.08)),
-                      blurRadius: isSelected ? 14 : 8,
-                      offset: const Offset(0, 3),
+                      color: (isSelected ? accentColor : Colors.black)
+                          .withValues(alpha: isSelected ? 0.22 : 0.06),
+                      blurRadius: isSelected ? 16 : 10,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
@@ -84,107 +92,69 @@ class MemberNodeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Top branch identity header bar
+                    // Crisp top branch color bar
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(
-                          alpha: isDark ? 0.24 : 0.12,
-                        ),
-                        border: Border(
-                          bottom: BorderSide(
-                            color: accentColor.withValues(alpha: 0.20),
-                            width: 0.8,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: accentColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            meta.lineageCode,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? accentColor.withValues(alpha: 0.95)
-                                  : accentColor,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              isRoot
-                                  ? 'الجد المؤسس'
-                                  : isAnchor
-                                      ? meta.activeBranchName
-                                      : 'الجيل ${meta.generation}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: mutedColor,
-                              ),
-                            ),
-                          ),
-                          if (isRoot)
-                            const Icon(
-                              Icons.workspace_premium_rounded,
-                              size: 14,
-                              color: Color(0xFFD49A2A),
-                            )
-                          else if (isAnchor)
-                            Icon(
-                              Icons.bookmark_rounded,
-                              size: 13,
-                              color: accentColor,
-                            ),
-                        ],
-                      ),
+                      height: isRoot ? 5 : 4,
+                      color: accentColor,
                     ),
 
-                    // Main member body
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
-                            // Avatar circle
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: accentColor.withValues(
-                                  alpha: isDark ? 0.25 : 0.13,
+                            // Personal Arabic monogram avatar
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: accentColor.withValues(
+                                      alpha: isDark ? 0.22 : 0.12,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    _initial,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: accentColor,
+                                    ),
+                                  ),
                                 ),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: accentColor.withValues(alpha: 0.65),
-                                  width: 1.4,
-                                ),
-                              ),
-                              child: Icon(
-                                member.gender == Gender.female
-                                    ? Icons.person_2_rounded
-                                    : Icons.person_rounded,
-                                size: 20,
-                                color: accentColor,
-                              ),
+                                if (isRoot)
+                                  Positioned(
+                                    top: -4,
+                                    right: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFC28E2C),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: cardSurface,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.star_rounded,
+                                        size: 10,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            // Name & metadata
+                            const SizedBox(width: 9),
+
+                            // Clean Name & single-line metadata
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -195,84 +165,49 @@ class MemberNodeCard extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: 14.5,
                                       fontWeight: FontWeight.w800,
                                       color: textColor,
                                       height: 1.15,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Row(
-                                    children: [
-                                      if (member.lifespanText.isNotEmpty)
-                                        Flexible(
-                                          child: Text(
-                                            member.lifespanText,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: member.isDeceased
-                                                  ? const Color(0xFFB45309)
-                                                  : mutedColor,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      if (member.city != null &&
-                                          member.city!.isNotEmpty &&
-                                          member.lifespanText.isEmpty)
-                                        Flexible(
-                                          child: Text(
-                                            member.city!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: mutedColor,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    subtitleText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: mutedColor,
+                                    ),
                                   ),
                                   if (member.spouses.isNotEmpty) ...[
                                     const SizedBox(height: 2),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.favorite_rounded,
-                                          size: 10,
-                                          color: Colors.pink.shade400,
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Expanded(
-                                          child: Text(
-                                            member.spouses.length == 1
-                                                ? member.spouses.first.name
-                                                : '${member.spouses.first.name} (+${member.spouses.length - 1})',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 9.5,
-                                              color: mutedColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                    Text(
+                                      '♥ ${member.spouses.first.name}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        color: Colors.pink.shade400,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ],
                                 ],
                               ),
                             ),
-                            // Quick add child button
+
+                            // Minimal Quick Add Child button
                             InkWell(
                               onTap: onQuickAddChild,
                               borderRadius: BorderRadius.circular(10),
                               child: Container(
-                                width: 24,
-                                height: 24,
+                                width: 26,
+                                height: 26,
                                 decoration: BoxDecoration(
-                                  color: accentColor.withValues(alpha: 0.14),
+                                  color: accentColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Icon(
@@ -292,12 +227,12 @@ class MemberNodeCard extends StatelessWidget {
             ),
           ),
 
-          // Expand / Collapse Subtree Pill positioned on the outgoing edge
+          // Clean Expand / Collapse Pill
           if (hasChildren)
             Positioned(
-              bottom: isHorizontal ? null : -12,
-              top: isHorizontal ? 38 : null,
-              left: isHorizontal ? -14 : 0,
+              bottom: isHorizontal ? null : -11,
+              top: isHorizontal ? 32 : null,
+              left: isHorizontal ? -13 : 0,
               right: isHorizontal ? null : 0,
               child: Center(
                 child: GestureDetector(
@@ -310,10 +245,10 @@ class MemberNodeCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isCollapsed ? accentColor : cardSurface,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: accentColor, width: 1.3),
+                      border: Border.all(color: accentColor, width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 4,
                           offset: const Offset(0, 1.5),
                         ),
@@ -324,8 +259,8 @@ class MemberNodeCard extends StatelessWidget {
                       children: [
                         Icon(
                           isCollapsed
-                              ? Icons.unfold_more_rounded
-                              : Icons.unfold_less_rounded,
+                              ? Icons.expand_more_rounded
+                              : Icons.expand_less_rounded,
                           size: 13,
                           color: isCollapsed ? Colors.white : accentColor,
                         ),
